@@ -54,6 +54,7 @@ export default function LoginScreen({ onBack, onSignup }) {
       await loginMobileUser(email, password);
     } catch (e) {
       setError(e.message);
+    } finally {
       setLoading(false);
     }
   };
@@ -109,10 +110,10 @@ export default function LoginScreen({ onBack, onSignup }) {
           <FadeIn delay={100}>
             <ErrorBanner message={error} />
             <Field
-              label="USERNAME OR EMAIL"
+              label="EMAIL ADDRESS"
               value={email}
               onChangeText={setEmail}
-              placeholder="Enter your email"
+              placeholder="Enter your email address"
               keyboardType="email-address"
               returnKeyType="next"
               onSubmitEditing={() => pwRef.current?.focus()}

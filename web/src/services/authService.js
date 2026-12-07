@@ -76,12 +76,12 @@ export function calculateBMI(heightCm, weightKg) {
   const heightInMeters = height / 100;
   const bmi = parseFloat((weight / (heightInMeters * heightInMeters)).toFixed(1));
 
-  let category = "Normal";
+  let category;
   if (bmi < 18.5) {
     category = "Underweight";
-  } else if (bmi >= 18.5 && bmi < 25) {
+  } else if (bmi < 25) {
     category = "Normal";
-  } else if (bmi >= 25 && bmi < 30) {
+  } else if (bmi < 30) {
     category = "Overweight";
   } else {
     category = "Obese";
@@ -100,7 +100,9 @@ export function calculateBMR(weightKg, heightCm, age, gender = "male") {
   if (!w || !h || !a) return 0;
 
   const base = 10 * w + 6.25 * h - 5 * a;
-  return Math.round(gender === "female" ? base - 161 : base + 5);
+  if (gender === "female") return Math.round(base - 161);
+  if (gender === "other") return Math.round(base - 78);
+  return Math.round(base + 5);
 }
 
 /**
@@ -165,7 +167,8 @@ export async function registerUser(email, password, displayName, gender = "", ro
     return user;
   } catch (error) {
     throw new Error(
-      formatAuthError(error, "Failed to register user. Please try again.")
+      formatAuthError(error, "Failed to register user. Please try again."),
+      { cause: error }
     );
   }
 }
@@ -182,12 +185,14 @@ export async function resendVerificationLink(userParam) {
     if (err?.code === "auth/too-many-requests") {
       return { success: true };
     }
-    throw new Error(formatAuthError(err, "Failed to resend verification link."));
+    throw new Error(formatAuthError(err, "Failed to resend verification link."), {
+      cause: err,
+    });
   }
 }
 
 /**
- * US-03: Save Unified Health, Household, Allergies & Comorbidities Onboarding
+ * US-03: Save Unified Health, Household, Cooking Preferences, Allergies & Comorbidities Onboarding
  */
 const HOUSEHOLD_TO_PERSONA = {
   just_me: { userPersona: "solo_eater", householdSize: 1 },
@@ -205,7 +210,7 @@ export async function saveUserOnboarding(uid, onboardingData) {
   const weight = parseFloat(onboardingData.weightKg);
 
   if (!onboardingData.gender) {
-    throw new Error("Please select your biological sex (Female or Male).");
+    throw new Error("Please select your biological sex option.");
   }
   if (!age || age < 10 || age > 120) {
     throw new Error("Please enter a valid age between 10 and 120.");
@@ -237,6 +242,12 @@ export async function saveUserOnboarding(uid, onboardingData) {
     onboardingData.cookingSkill ||
     (goals.includes("learn_to_cook") ? "beginner" : "intermediate");
 
+  const vegTexture = onboardingData.vegTexture || "Balanced";
+  const spiceLevel = onboardingData.spiceLevel || "Mild";
+  const preferredMethods = Array.isArray(onboardingData.preferredMethods)
+    ? onboardingData.preferredMethods
+    : [];
+
   const { bmi, category: bmiCategory } = calculateBMI(height, weight);
   const bmr = calculateBMR(weight, height, age, onboardingData.gender);
 
@@ -265,6 +276,9 @@ export async function saveUserOnboarding(uid, onboardingData) {
     userPersona,
     householdSize,
     cookingSkill,
+    vegTexture,
+    spiceLevel,
+    preferredMethods,
     completedAt: serverTimestamp(),
   };
 
@@ -274,6 +288,7 @@ export async function saveUserOnboarding(uid, onboardingData) {
 
     const userRootRef = ref(db, `users/${uid}`);
     await update(userRootRef, {
+      gender: onboardingData.gender,
       userPersona,
       onboardingCompleted: true,
       onboardingSkipped: false,
@@ -283,7 +298,8 @@ export async function saveUserOnboarding(uid, onboardingData) {
     return { ...payload, onboardingCompleted: true };
   } catch (error) {
     throw new Error(
-      error?.message || "Failed to save onboarding assessment. Please try again."
+      error?.message || "Failed to save onboarding assessment. Please try again.",
+      { cause: error }
     );
   }
 }
@@ -338,7 +354,8 @@ export async function loginUser(email, password, remember = true) {
       formatAuthError(
         error,
         "Invalid email or password. Please check your credentials and try again."
-      )
+      ),
+      { cause: error }
     );
   }
 }
@@ -351,7 +368,8 @@ export async function logoutUser() {
     await signOut(auth);
   } catch (error) {
     throw new Error(
-      formatAuthError(error, "Failed to log out. Please try again.")
+      formatAuthError(error, "Failed to log out. Please try again."),
+      { cause: error }
     );
   }
 }
@@ -359,7 +377,7 @@ export async function logoutUser() {
 /**
  * User Authentication (Google Sign-In)
  */
-export async function loginWithGoogle() {
+export async function loginWithGoogle({ gender = "", agreedToTerms = true } = {}) {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
 
@@ -375,6 +393,8 @@ export async function loginWithGoogle() {
         uid: user.uid,
         displayName: user.displayName || "KusinApp Chef",
         email: user.email,
+        gender: gender || "",
+        agreedToTerms: Boolean(agreedToTerms),
         role: "user",
         onboardingCompleted: false,
         createdAt: serverTimestamp(),
@@ -391,10 +411,11 @@ export async function loginWithGoogle() {
     return user;
   } catch (error) {
     if (error?.code === "auth/popup-closed-by-user") {
-      throw new Error("Google sign-in was canceled.");
+      throw new Error("Google sign-in was canceled.", { cause: error });
     }
     throw new Error(
-      formatAuthError(error, "Failed to sign in with Google. Please try again.")
+      formatAuthError(error, "Failed to sign in with Google. Please try again."),
+      { cause: error }
     );
   }
 }
@@ -416,7 +437,8 @@ export async function sendPasswordResetLink(email) {
     return { success: true, email: trimmedEmail };
   } catch (err) {
     throw new Error(
-      formatAuthError(err, "Failed to send password reset link. Please try again.")
+      formatAuthError(err, "Failed to send password reset link. Please try again."),
+      { cause: err }
     );
   }
 }

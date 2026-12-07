@@ -15,7 +15,6 @@ import { getMobileUserProfile, skipMobileOnboarding } from "./src/services/authS
 import WelcomeScreen from "./src/screens/WelcomeScreen";
 import LoginScreen from "./src/screens/LoginScreen";
 import SignupScreen from "./src/screens/SignupScreen";
-import VerifyScreen from "./src/screens/VerifyScreen";
 import SetupIntroScreen from "./src/screens/SetupIntroScreen";
 import OnboardingScreen from "./src/screens/OnboardingScreen";
 import AllSetScreen from "./src/screens/AllSetScreen";
@@ -28,13 +27,12 @@ const ORDER = [
   "welcome",
   "login",
   "signup",
-  "verify",
   "setupIntro",
   "onboarding",
   "allSet",
   "home",
 ];
-const AUTH_ROUTES = ["welcome", "login", "signup", "verify"];
+const AUTH_ROUTES = ["welcome", "login", "signup"];
 
 export default function App() {
   return (
@@ -109,7 +107,7 @@ function Root() {
     if (!user) return;
     try {
       setProfile(await getMobileUserProfile(user.uid));
-    } catch (_e) {
+    } catch {
       // keep previous profile
     }
   };
@@ -153,7 +151,7 @@ function Root() {
         onLater={async () => {
           try {
             await skipMobileOnboarding(user?.uid);
-          } catch (_e) {
+          } catch {
             // non-blocking
           }
           await refreshProfile();
@@ -165,7 +163,9 @@ function Root() {
       <OnboardingScreen
         user={user}
         profile={profile}
-        onExit={() => go(profile?.onboardingSkipped ? "home" : "setupIntro")}
+        onExit={() =>
+          go(profile?.onboardingCompleted || profile?.onboardingSkipped ? "home" : "setupIntro")
+        }
         onDone={async () => {
           await refreshProfile();
           go("allSet");
@@ -178,6 +178,7 @@ function Root() {
         user={user}
         profile={profile}
         onFinishSetup={() => go("setupIntro")}
+        onUpdatePreferences={() => go("onboarding")}
         onLoggedOut={() => go("welcome")}
       />
     ),

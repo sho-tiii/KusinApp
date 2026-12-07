@@ -1,0 +1,71 @@
+{
+  "projectId": "kusinapp-accd6",
+  "region": "asia-southeast1",
+  "databaseURL": "https://kusinapp-accd6-default-rtdb.asia-southeast1.firebasedatabase.app",
+  "collections": {
+    "users/{uid}": {
+      "description": "User, Admin, and Super Admin profiles, onboarding preferences, cooking style, and quick daily meals",
+      "fields": [
+        "uid",
+        "displayName",
+        "email",
+        "gender",
+        "role (user | admin | super_admin)",
+        "agreedToTerms",
+        "onboardingCompleted",
+        "onboardingSkipped",
+        "onboarding (household, userPersona, householdSize, goals, dietaryRestrictions, comorbidities, cookingSkill, vegTexture, spiceLevel, preferredMethods, gender, age, heightCm, weightKg, bmi, bmiCategory, bmr, weightGoal)",
+        "quickMeals/{YYYY-MM-DD}/{breakfast|lunch|dinner|merienda}",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "recipes/{recipeId}": {
+      "description": "Centralized Filipino recipe database managed by Admins (US-04, US-16)",
+      "fields": [
+        "id",
+        "title",
+        "description",
+        "region",
+        "mealType (Breakfast | Lunch | Dinner | Merienda)",
+        "prepTimeMins",
+        "cookTimeMins",
+        "servings",
+        "caloriesPerServing",
+        "estimatedCostPhp",
+        "difficulty (beginner | intermediate | advanced)",
+        "cookingMethod",
+        "spiceLevel (Mild | Medium | Spicy)",
+        "vegTexture (Crisp-Tender | Balanced | Soft)",
+        "dietaryTags[]",
+        "comorbidityFriendly[]",
+        "ingredients[] ({ name, quantity, unit })",
+        "instructions[]",
+        "status (draft | published)",
+        "createdBy",
+        "createdByName",
+        "createdAt",
+        "updatedBy",
+        "updatedByName",
+        "updatedAt"
+      ]
+    },
+    "contentChangeLogs/{logId}": {
+      "description": "Audit trail of admin recipe and ingredient-price changes restricted to Super Admin oversight (US-26)",
+      "fields": [
+        "id",
+        "entityType (recipe | ingredient_price)",
+        "entityId",
+        "entityTitle",
+        "action (created | updated | published | unpublished | deleted | seeded | price_updated)",
+        "summary",
+        "changes[] ({ field, before, after })",
+        "adminUid",
+        "adminName",
+        "adminEmail",
+        "adminRole",
+        "timestamp"
+      ]
+    }
+  }
+}

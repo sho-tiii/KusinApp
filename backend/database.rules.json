@@ -1,0 +1,37 @@
+{
+  "rules": {
+    "users": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'super_admin')",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'super_admin')",
+        ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'super_admin')",
+        "role": {
+          ".validate": "!data.exists() ? (newData.val() === 'user' || root.child('users').child(auth.uid).child('role').val() === 'super_admin') : (newData.val() === data.val() || root.child('users').child(auth.uid).child('role').val() === 'super_admin')"
+        }
+      }
+    },
+    "recipes": {
+      ".read": true,
+      ".indexOn": ["status", "region", "mealType", "updatedAt"],
+      "$recipeId": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'super_admin')",
+        ".validate": "newData.hasChildren(['title', 'status']) && (newData.child('status').val() === 'draft' || newData.child('status').val() === 'published')"
+      }
+    },
+    "ingredientPrices": {
+      ".read": true,
+      ".indexOn": ["category", "updatedAt"],
+      "$priceId": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'super_admin')"
+      }
+    },
+    "contentChangeLogs": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'super_admin'",
+      ".indexOn": ["timestamp", "entityType", "action"],
+      "$logId": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'super_admin')",
+        ".validate": "newData.hasChildren(['entityType', 'entityTitle', 'action', 'adminUid', 'adminName', 'timestamp'])"
+      }
+    }
+  }
+}

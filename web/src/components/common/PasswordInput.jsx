@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 /**
  * Password input with show/hide toggle, styled with Tailwind CSS matching the KusinApp prototype.

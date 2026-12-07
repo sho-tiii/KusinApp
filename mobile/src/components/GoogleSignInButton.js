@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  Alert,
   Modal,
   StyleSheet,
   Text,
@@ -11,7 +10,7 @@ import {
   Image,
   TouchableOpacity,
 } from "react-native";
-import { GoogleButton, PrimaryButton, ScalePress, ErrorBanner } from "./ui";
+import { GoogleButton, PrimaryButton, ErrorBanner } from "./ui";
 import { colors } from "../theme";
 import { signInOrRegisterWithGoogleMobile } from "../services/authService";
 
@@ -25,41 +24,26 @@ export default function GoogleSignInButton({
 }) {
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
-  const [email, setEmail] = useState("camachokyle13@gmail.com");
-  const [displayName, setDisplayName] = useState("Kyle Camacho");
-  const [password, setPassword] = useState("KusinApp2026!");
+  const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Instant 1-tap Google Sign-In
-  const handleDirectGoogleSignIn = async () => {
+  const openGoogleSheet = () => {
     if (typeof beforePress === "function" && !beforePress()) {
       return;
     }
-    setLoading(true);
     setErrorMsg("");
-    try {
-      const user = await signInOrRegisterWithGoogleMobile(
-        email.trim(),
-        password,
-        displayName.trim()
-      );
-      onSuccess && onSuccess(user);
-    } catch (err) {
-      // If password changed or account needs confirmation, open the clean sheet
-      setModalVisible(true);
-      setErrorMsg(err.message || "Please enter your password to continue with Google.");
-    } finally {
-      setLoading(false);
-    }
+    setModalVisible(true);
   };
 
   const handleModalSubmit = async () => {
     if (!email.trim()) {
-      setErrorMsg("Please enter your Google email.");
+      setErrorMsg("Please enter your Google email address.");
       return;
     }
-    if (!password) {
-      setErrorMsg("Please enter your password.");
+    if (!password || password.length < 8) {
+      setErrorMsg("Please enter your password (at least 8 characters).");
       return;
     }
     setLoading(true);
@@ -71,6 +55,7 @@ export default function GoogleSignInButton({
         displayName.trim()
       );
       setModalVisible(false);
+      setPassword("");
       onSuccess && onSuccess(user);
     } catch (err) {
       setErrorMsg(err.message || "Failed to sign in with Google.");
@@ -85,14 +70,14 @@ export default function GoogleSignInButton({
       <GoogleButton
         title={title}
         loading={loading}
-        onPress={handleDirectGoogleSignIn}
+        onPress={openGoogleSheet}
       />
 
       <Modal
         visible={modalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setModalVisible(false)}
+        onRequestClose={() => !loading && setModalVisible(false)}
       >
         <KeyboardAvoidingView
           style={styles.backdrop}
@@ -106,7 +91,9 @@ export default function GoogleSignInButton({
                 resizeMode="contain"
               />
               <Text style={styles.sheetTitle}>Sign in with Google</Text>
-              <Text style={styles.sheetSub}>Choose or confirm your Google Account</Text>
+              <Text style={styles.sheetSub}>
+                Enter your Google email and password to sync in Expo Go
+              </Text>
             </View>
 
             <ErrorBanner message={errorMsg} />
@@ -118,14 +105,15 @@ export default function GoogleSignInButton({
               placeholderTextColor={colors.inkSubtle}
               keyboardType="email-address"
               autoCapitalize="none"
+              autoCorrect={false}
               value={email}
               onChangeText={setEmail}
             />
 
-            <Text style={styles.label}>DISPLAY NAME</Text>
+            <Text style={styles.label}>DISPLAY NAME (NEW ACCOUNTS)</Text>
             <TextInput
               style={styles.input}
-              placeholder="Your Name"
+              placeholder="Juan Dela Cruz"
               placeholderTextColor={colors.inkSubtle}
               autoCapitalize="words"
               value={displayName}
@@ -135,7 +123,7 @@ export default function GoogleSignInButton({
             <Text style={styles.label}>PASSWORD</Text>
             <TextInput
               style={styles.input}
-              placeholder="Enter password"
+              placeholder="Enter password (8+ chars)"
               placeholderTextColor={colors.inkSubtle}
               secureTextEntry
               value={password}
@@ -150,6 +138,7 @@ export default function GoogleSignInButton({
             />
 
             <TouchableOpacity
+              disabled={loading}
               onPress={() => setModalVisible(false)}
               style={{ alignSelf: "center", paddingVertical: 12, marginTop: 4 }}
             >
@@ -184,9 +173,10 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   sheetSub: {
-    fontSize: 13,
+    fontSize: 12.5,
     color: colors.inkMuted,
-    marginTop: 3,
+    marginTop: 4,
+    textAlign: "center",
   },
   label: {
     fontSize: 11,

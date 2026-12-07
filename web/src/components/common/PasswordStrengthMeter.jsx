@@ -1,10 +1,8 @@
-import React from "react";
-
 /**
  * Calculates password strength and checks individual requirements.
  * Returns score (0-4), strength label, Tailwind classes, and boolean flags.
  */
-export function evaluatePasswordStrength(password = "") {
+function evaluatePasswordStrength(password = "") {
   const pwd = typeof password === "string" ? password : "";
 
   const checks = {
@@ -21,10 +19,10 @@ export function evaluatePasswordStrength(password = "") {
   if (checks.hasNumber) passedCount++;
   if (checks.hasSpecial) passedCount++;
 
-  let label = "Very Weak";
+  let label;
   let textColorClass = "text-red-600";
   let barColorClass = "bg-red-600";
-  let score = 0;
+  let score;
 
   if (pwd.length === 0) {
     label = "";

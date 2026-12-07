@@ -111,11 +111,15 @@ export async function changeAdminPassword(currentPassword, newPassword) {
     });
   } catch (error) {
     if (error.code === "auth/wrong-password" || error.code === "auth/invalid-credential") {
-      throw new Error("The current password you entered is incorrect.");
+      throw new Error("The current password you entered is incorrect.", { cause: error });
     }
     if (error.code === "auth/weak-password") {
-      throw new Error("The new password is too weak. Please use a stronger password.");
+      throw new Error("The new password is too weak. Please use a stronger password.", {
+        cause: error,
+      });
     }
-    throw new Error(error.message || "Failed to update password. Please try again.");
+    throw new Error(error.message || "Failed to update password. Please try again.", {
+      cause: error,
+    });
   }
 }

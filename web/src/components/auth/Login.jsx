@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { loginUser, loginWithGoogle } from "../../services/authService";
 import PasswordInput from "../common/PasswordInput";
 import ForgotPassword from "./ForgotPassword";
@@ -90,14 +90,14 @@ export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigate
             htmlFor="login-email"
             className="text-xs font-extrabold tracking-wider uppercase text-slate-900"
           >
-            Username or Email
+            Email Address
           </label>
           <input
             id="login-email"
             type="email"
             className="w-full h-12 py-3.5 px-4 bg-slate-50/80 focus:bg-white border border-slate-200 rounded-2xl text-[0.95rem] text-slate-900 placeholder:text-slate-400 outline-none hover:border-slate-300 focus:border-amber-500 focus:shadow-amber-ring transition-all disabled:opacity-60"
             style={{ minHeight: "50px" }}
-            placeholder="Enter your email or username"
+            placeholder="Enter your email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             disabled={isSubmitting}

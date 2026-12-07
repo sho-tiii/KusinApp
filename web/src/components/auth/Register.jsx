@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { registerUser, loginWithGoogle } from "../../services/authService";
 import PasswordInput from "../common/PasswordInput";
 import Select from "../common/Select";
@@ -116,7 +116,7 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }) {
     }
     setIsSubmitting(true);
     try {
-      const user = await loginWithGoogle();
+      const user = await loginWithGoogle({ gender, agreedToTerms: true });
       if (typeof onRegisterSuccess === "function") onRegisterSuccess(user, user?.email, true, gender);
     } catch (err) {
       setFormError(err.message || "Failed to sign up with Google.");

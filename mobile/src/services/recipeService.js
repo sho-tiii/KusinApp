@@ -1,0 +1,138 @@
+import { ref, onValue, set, remove, serverTimestamp } from "firebase/database";
+import { db } from "../config/firebase";
+
+function normalizePublishedRecipes(val) {
+  if (!val || typeof val !== "object") return [];
+  return Object.entries(val)
+    .map(([id, item]) => ({
+      id,
+      ...item,
+      ingredients: Array.isArray(item?.ingredients) ? item.ingredients : [],
+      instructions: Array.isArray(item?.instructions) ? item.instructions : [],
+      dietaryTags: Array.isArray(item?.dietaryTags) ? item.dietaryTags : [],
+      comorbidityFriendly: Array.isArray(item?.comorbidityFriendly)
+        ? item.comorbidityFriendly
+        : [],
+      status: item?.status === "published" ? "published" : "draft",
+    }))
+    .filter((r) => r.status === "published")
+    .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+}
+
+export function subscribeMobileRecipes(onData, onError) {
+  if (!db) {
+    onData([]);
+    return () => {};
+  }
+  const recipesRef = ref(db, "recipes");
+  return onValue(
+    recipesRef,
+    (snapshot) => {
+      onData(normalizePublishedRecipes(snapshot.exists() ? snapshot.val() : null));
+    },
+    (err) => {
+      if (typeof onError === "function") onError(err);
+    }
+  );
+}
+
+export function getTodayDateKey() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function subscribeTodayQuickMeals(uid, dateKey, onData) {
+  if (!uid || !db) {
+    onData({});
+    return () => {};
+  }
+  const mealsRef = ref(db, `users/${uid}/quickMeals/${dateKey}`);
+  return onValue(
+    mealsRef,
+    (snapshot) => {
+      onData(snapshot.exists() ? snapshot.val() : {});
+    },
+    () => {
+      onData({});
+    }
+  );
+}
+
+export async function saveQuickMealSlot(uid, dateKey, slotKey, recipe) {
+  if (!uid || !db) return;
+  const slotRef = ref(db, `users/${uid}/quickMeals/${dateKey}/${slotKey}`);
+  if (!recipe) {
+    await remove(slotRef);
+    return;
+  }
+  await set(slotRef, {
+    recipeId: recipe.id || recipe.title,
+    title: recipe.title,
+    caloriesPerServing: Number(recipe.caloriesPerServing) || 0,
+    estimatedCostPhp: Number(recipe.estimatedCostPhp) || 0,
+    region: recipe.region || "",
+    mealType: recipe.mealType || "",
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export function scoreRecipeForUser(recipe, onboarding) {
+  if (!onboarding || !recipe) return { score: 0, reasons: [] };
+  let score = 50;
+  const reasons = [];
+
+  const userDiets = Array.isArray(onboarding.dietaryRestrictions)
+    ? onboarding.dietaryRestrictions
+    : [];
+  const recipeTags = Array.isArray(recipe.dietaryTags) ? recipe.dietaryTags : [];
+  for (const diet of userDiets) {
+    if (recipeTags.includes(diet)) {
+      score += 12;
+      reasons.push(diet);
+    } else {
+      score -= 18;
+    }
+  }
+
+  const userConds = (Array.isArray(onboarding.comorbidities)
+    ? onboarding.comorbidities
+    : []
+  ).filter((c) => c !== "none");
+  const recipeConds = Array.isArray(recipe.comorbidityFriendly)
+    ? recipe.comorbidityFriendly
+    : [];
+  for (const cond of userConds) {
+    if (recipeConds.includes(cond)) {
+      score += 14;
+      reasons.push("Health-Aligned");
+    } else {
+      score -= 12;
+    }
+  }
+
+  if (onboarding.cookingSkill && recipe.difficulty === onboarding.cookingSkill) {
+    score += 10;
+    reasons.push("Skill Match");
+  }
+  if (onboarding.spiceLevel && recipe.spiceLevel === onboarding.spiceLevel) {
+    score += 6;
+  }
+  if (onboarding.vegTexture && recipe.vegTexture === onboarding.vegTexture) {
+    score += 6;
+  }
+  if (
+    Array.isArray(onboarding.preferredMethods) &&
+    onboarding.preferredMethods.includes(recipe.cookingMethod)
+  ) {
+    score += 8;
+    reasons.push(recipe.cookingMethod);
+  }
+
+  return {
+    score: Math.max(0, Math.min(100, score)),
+    reasons: [...new Set(reasons)].slice(0, 3),
+  };
+}

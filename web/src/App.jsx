@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "./config/firebase";
 import {
   getUserProfile,
   logoutUser,
   skipUserOnboarding,
-  resendVerificationLink,
 } from "./services/authService";
 import Register from "./components/auth/Register";
 import Login from "./components/auth/Login";
@@ -13,7 +12,8 @@ import ForgotPassword from "./components/auth/ForgotPassword";
 import Onboarding from "./components/onboarding/Onboarding";
 import ConfirmationModal from "./components/common/ConfirmationModal";
 import AdminLogin from "./components/admin/AdminLogin";
-import AdminProfile from "./components/admin/AdminProfile";
+import AdminPortal from "./components/admin/AdminPortal";
+import RecipeCatalog from "./components/recipes/RecipeCatalog";
 
 const PERSONA_LABELS = {
   solo_eater: "The Solo Eater",
@@ -25,6 +25,12 @@ const GOAL_LABELS = {
   maintain: "Maintain Weight",
   lose: "Lose Weight",
   gain: "Gain Weight / Muscle",
+};
+
+const SKILL_LABELS = {
+  beginner: "Beginner",
+  intermediate: "Home Cook",
+  advanced: "Confident",
 };
 
 const CONDITION_LABELS = {
@@ -60,38 +66,7 @@ const SLIDES = [
 const SETUP_ITEMS = [
   ["table", "Your table", "Who you're cooking for"],
   ["heart", "Your health", "Your goal, allergies, and health conditions"],
-  ["taste", "Your taste", "The dishes and flavours you love"],
-];
-
-const SAMPLE_RECIPES = [
-  {
-    name: "Chicken Tinola sa Luya at Malunggay",
-    region: "Tagalog Homestyle",
-    kcal: "320 kcal / serving",
-    tags: ["Low Sodium Option", "High Protein", "Beginner"],
-    desc: "Warm ginger broth simmered with native chicken, green papaya, and nutrient-dense malunggay leaves.",
-  },
-  {
-    name: "Ginisang Monggo with Tinapa & Ampalaya",
-    region: "Ilocano / Luzon",
-    kcal: "290 kcal / serving",
-    tags: ["High Fiber", "Budget Friendly", "Diabetic Friendly"],
-    desc: "Hearty mung bean stew enriched with smoked fish flakes, garlic, tomatoes, and young bitter melon leaves.",
-  },
-  {
-    name: "Sinigang na Bangus sa Sampalok",
-    region: "Central Luzon",
-    kcal: "340 kcal / serving",
-    tags: ["Heart Healthy", "Omega-3", "No Pork"],
-    desc: "Milkfish belly in a bright, savory tamarind broth loaded with kangkong, radish, sitaw, and okra.",
-  },
-  {
-    name: "Pinakbet Ilocano sa Kamatis",
-    region: "Northern Luzon",
-    kcal: "240 kcal / serving",
-    tags: ["Vegetable Forward", "Low Calorie", "Quick & Easy"],
-    desc: "Garden-fresh kalabasa, sitaw, talong, ampalaya, and okra braised in heirloom tomatoes and aromatics.",
-  },
+  ["taste", "Your taste", "Your cooking skill, vegetable style, and favorite methods"],
 ];
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "—");
@@ -99,6 +74,7 @@ const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "—");
 export default function App() {
   const [portal, setPortal] = useState("user");
   const [navSection, setNavSection] = useState("home"); // 'home' | 'catalog' | 'about'
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("login");
   const [slideIdx, setSlideIdx] = useState(0);
 
@@ -106,26 +82,10 @@ export default function App() {
   const [userProfile, setUserProfile] = useState(null);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
 
-  // Post-signup / onboarding flow states mirroring mobile App.js:
-  // 'verifyLink' -> 'setupIntro' -> 'onboarding' -> 'allSet' -> 'home'
+  // Flow states: 'setupIntro' -> 'onboarding' -> 'allSet' -> 'home'
   const [flowStep, setFlowStep] = useState(null);
-  const [pendingVerifyEmail, setPendingVerifyEmail] = useState("");
-  const [resendingVerify, setResendingVerify] = useState(false);
-  const [verifyNotice, setVerifyNotice] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [mobileAppModalOpen, setMobileAppModalOpen] = useState(false);
-  const [showSplash, setShowSplash] = useState(true);
-  const [splashFading, setSplashFading] = useState(false);
-
-  // Choreographed entrance splash screen (auto-transitions after 1.95s or click to skip)
-  useEffect(() => {
-    const fadeTimer = setTimeout(() => setSplashFading(true), 1650);
-    const doneTimer = setTimeout(() => setShowSplash(false), 2050);
-    return () => {
-      clearTimeout(fadeTimer);
-      clearTimeout(doneTimer);
-    };
-  }, []);
 
   // Auto-advance welcome carousel slides every 3.4s
   useEffect(() => {
@@ -152,6 +112,7 @@ export default function App() {
 
   const switchPortal = (targetPortal) => {
     setPortal(targetPortal);
+    setMobileMenuOpen(false);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       if (targetPortal === "admin") {
@@ -181,9 +142,13 @@ export default function App() {
         try {
           const p = await getUserProfile(user.uid);
           setUserProfile(p);
+          const isAdminRole = p?.role === "admin" || p?.role === "super_admin";
           setFlowStep((prev) => {
-            if (prev === "verifyLink" || prev === "onboarding" || prev === "allSet") {
+            if (prev === "onboarding" || prev === "allSet") {
               return prev;
+            }
+            if (isAdminRole) {
+              return "home";
             }
             if (!p?.onboardingCompleted && !p?.onboardingSkipped) {
               return "setupIntro";
@@ -242,7 +207,7 @@ export default function App() {
       isOpen: true,
       title: "Update Kusina Preferences",
       message:
-        "You are about to update your household size, dietary restrictions, comorbidities, and health goals. Would you like to proceed?",
+        "You are about to update your household size, dietary restrictions, cooking style, comorbidities, and health goals. Would you like to proceed?",
       confirmText: "Update Setup",
       cancelText: "Keep Current",
       variant: "primary",
@@ -257,25 +222,11 @@ export default function App() {
   const handleSkipSetupLater = async () => {
     try {
       await skipUserOnboarding(currentUser?.uid);
-    } catch (_e) {
+    } catch {
       // non-blocking
     }
     await refreshProfile();
     setFlowStep("home");
-  };
-
-  const handleResendVerification = async () => {
-    if (resendingVerify) return;
-    setResendingVerify(true);
-    setVerifyNotice("");
-    try {
-      await resendVerificationLink(currentUser);
-      setVerifyNotice("A fresh verification link has been sent to your email.");
-    } catch (e) {
-      setVerifyNotice(e.message || "Could not resend verification link.");
-    } finally {
-      setResendingVerify(false);
-    }
   };
 
   const displayName =
@@ -293,7 +244,7 @@ export default function App() {
   const ob = userProfile?.onboarding;
 
   // =========================================================================
-  // VIEW 1: ADMIN & SUPER ADMIN PORTAL
+  // VIEW 1: ADMIN & SUPER ADMIN PORTAL (US-14, US-16, US-19, US-22, US-26, US-27)
   // =========================================================================
   if (portal === "admin") {
     if (!currentUser || !isAdminOrSuper) {
@@ -309,7 +260,7 @@ export default function App() {
     }
 
     return (
-      <AdminProfile
+      <AdminPortal
         user={currentUser}
         profile={userProfile}
         onProfileUpdated={refreshProfile}
@@ -321,30 +272,32 @@ export default function App() {
 
   const activeSlide = SLIDES[slideIdx] || SLIDES[0];
 
+  const navigateSection = (section) => {
+    setNavSection(section);
+    setMobileMenuOpen(false);
+  };
+
   // =========================================================================
-  // VIEW 2: UNIFIED KUSINAPP WEB & COMPANION PORTAL
+  // VIEW 2: UNIFIED KUSINAPP WEB & COMPANION RECIPE PORTAL
   // =========================================================================
   return (
     <div className="flex-1 flex flex-col min-h-screen bg-[#FAF8F4]">
-      {/* ================================================================= */}
-      {/* NAVBAR (Exact match to image_2.png)                               */}
-      {/* ================================================================= */}
       <header className="sticky top-0 z-40 bg-white border-b border-slate-100 shadow-[0_2px_12px_rgba(16,24,40,0.03)]">
-        <div className="max-w-[1240px] mx-auto px-5 sm:px-8 h-20 flex items-center justify-between gap-4">
+        <div className="max-w-[1240px] mx-auto px-4 sm:px-8 h-20 flex items-center justify-between gap-3">
           {/* Left: KusinApp Horizontal Logo */}
           <button
             type="button"
-            onClick={() => setNavSection("home")}
+            onClick={() => navigateSection("home")}
             className="border-0 bg-transparent p-0 flex items-center cursor-pointer"
           >
             <img
               src="/assets/kusinapp-logo-horizontal.png"
               alt="KusinApp"
-              className="h-12 sm:h-14 w-auto object-contain block"
+              className="h-11 sm:h-14 w-auto object-contain block"
             />
           </button>
 
-          {/* Center: Navigation Links (Home | Recipe Catalog | About us) */}
+          {/* Center: Desktop Navigation Links */}
           <nav
             className="hidden md:flex items-center gap-9"
             aria-label="Primary Navigation"
@@ -359,7 +312,7 @@ export default function App() {
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setNavSection(id)}
+                  onClick={() => navigateSection(id)}
                   className={`border-0 bg-transparent p-0 text-[0.95rem] transition-colors cursor-pointer ${
                     active
                       ? "font-extrabold text-slate-900"
@@ -372,13 +325,13 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right: Log In (or User Avatar) + Red Get Mobile App Pill Button */}
-          <div className="flex items-center gap-4 sm:gap-6">
+          {/* Right: Log In / User Avatar + Get Mobile App + Mobile Menu Toggle */}
+          <div className="flex items-center gap-3 sm:gap-5">
             {!currentUser ? (
               <button
                 type="button"
                 onClick={() => {
-                  setNavSection("home");
+                  navigateSection("home");
                   setActiveTab("login");
                 }}
                 className="border-0 bg-transparent p-0 text-sm font-bold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
@@ -389,7 +342,7 @@ export default function App() {
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setNavSection("home")}
+                  onClick={() => navigateSection("home")}
                   className="border-0 bg-transparent p-0 flex items-center gap-2 cursor-pointer"
                 >
                   <span
@@ -405,7 +358,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={confirmLogout}
-                  className="border-0 bg-transparent p-0 text-xs font-bold text-slate-500 hover:text-red-600 transition-colors cursor-pointer ml-1"
+                  className="hidden sm:inline border-0 bg-transparent p-0 text-xs font-bold text-slate-500 hover:text-red-600 transition-colors cursor-pointer ml-1"
                 >
                   Sign Out
                 </button>
@@ -415,7 +368,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileAppModalOpen(true)}
-              className="h-11 px-5 rounded-full bg-[#D92D20] hover:bg-[#B42318] text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+              className="hidden sm:inline-flex h-11 px-5 rounded-full bg-[#D92D20] hover:bg-[#B42318] text-white text-xs sm:text-sm font-extrabold items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
             >
               <svg
                 width="15"
@@ -433,65 +386,90 @@ export default function App() {
               </svg>
               <span>Get Mobile App</span>
             </button>
+
+            {/* Mobile Hamburger Button */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 grid place-items-center cursor-pointer"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                {mobileMenuOpen ? (
+                  <>
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </>
+                ) : (
+                  <>
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <line x1="3" y1="12" x2="21" y2="12" />
+                    <line x1="3" y1="18" x2="21" y2="18" />
+                  </>
+                )}
+              </svg>
+            </button>
           </div>
         </div>
+
+        {/* Mobile Dropdown Navigation Drawer */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-slate-100 bg-white px-4 py-3 flex flex-col gap-1.5 shadow-md">
+            {[
+              ["home", "Home"],
+              ["catalog", "Recipe Catalog"],
+              ["about", "About us"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => navigateSection(id)}
+                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold cursor-pointer ${
+                  navSection === id
+                    ? "bg-amber-50 text-amber-800"
+                    : "text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setMobileAppModalOpen(true);
+              }}
+              className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold text-[#D92D20] hover:bg-red-50 cursor-pointer"
+            >
+              Get Mobile App
+            </button>
+            {currentUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  confirmLogout();
+                }}
+                className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-50 cursor-pointer"
+              >
+                Sign Out
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       <main className="flex-1 flex justify-center items-center px-3 sm:px-6 py-6 sm:py-10">
         {/* =============================================================== */}
-        {/* NAV SECTION: RECIPE CATALOG                                     */}
+        {/* NAV SECTION: RECIPE CATALOG (US-04 Search-Focused Recipe DB)    */}
         {/* =============================================================== */}
         {navSection === "catalog" && (
-          <div className="w-full max-w-[980px] bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-10">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-              <div>
-                <div className="text-xs font-extrabold tracking-widest uppercase text-amber-700 mb-1.5">
-                  KusinApp Culinary Library
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                  Filipino Homestyle Recipe Catalog
-                </h1>
-                <p className="text-sm text-slate-500 mt-1">
-                  Balanced regional Filipino dishes tailored to your calorie goals, allergies, and health conditions.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setNavSection("home")}
-                className="self-start sm:self-auto h-10 px-5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition-all cursor-pointer"
-              >
-                {currentUser ? "Back to My Profile" : "Sign In to Personalize"}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {SAMPLE_RECIPES.map((r) => (
-                <div
-                  key={r.name}
-                  className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-amber-400 transition-all flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-amber-700 mb-1">
-                      <span>{r.region}</span>
-                      <span>{r.kcal}</span>
-                    </div>
-                    <h2 className="text-lg font-extrabold text-slate-900">{r.name}</h2>
-                    <p className="text-xs text-slate-600 leading-relaxed mt-1.5">{r.desc}</p>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 mt-4">
-                    {r.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <RecipeCatalog
+            currentUser={currentUser}
+            userProfile={userProfile}
+            onReturnHome={() => navigateSection("home")}
+          />
         )}
 
         {/* =============================================================== */}
@@ -512,15 +490,24 @@ export default function App() {
                 Your Personal Digital Sous-Chef for the Filipino Kitchen
               </h1>
               <p className="text-sm text-slate-600 leading-relaxed mt-3">
-                KusinApp combines traditional Filipino home cooking with smart nutrition and pantry management. Whether you are cooking solo or providing for an entire household, KusinApp computes your BMI and daily BMR while filtering recipes around allergies and health conditions like hypertension, diabetes, high cholesterol, gout, and acid reflux.
+                KusinApp combines traditional Filipino home cooking with smart nutrition and pantry management. Whether you are cooking solo or providing for an entire household, KusinApp computes your BMI and daily BMR while filtering recipes around allergies, cooking preferences, and health conditions like hypertension, diabetes, high cholesterol, gout, and acid reflux.
               </p>
-              <button
-                type="button"
-                onClick={() => setNavSection("home")}
-                className="mt-6 h-11 px-6 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-sm font-extrabold transition-all cursor-pointer"
-              >
-                Return to Home →
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => navigateSection("catalog")}
+                  className="h-11 px-6 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-sm font-extrabold transition-all cursor-pointer"
+                >
+                  Explore Recipe Catalog →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateSection("home")}
+                  className="h-11 px-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-extrabold transition-all cursor-pointer"
+                >
+                  Return to Home
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -530,7 +517,7 @@ export default function App() {
         {/* =============================================================== */}
         {navSection === "home" && !currentUser && (
           <div className="w-full max-w-[960px] bg-white border border-slate-200/80 rounded-[28px] shadow-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 animate-kusinapp-card">
-            {/* Left Column: Welcome Carousel matching Mobile WelcomeScreen */}
+            {/* Left Column: Welcome Carousel */}
             <div className="lg:col-span-6 p-6 sm:p-10 bg-[#FCFBF7] border-b lg:border-b-0 lg:border-r border-slate-100 flex flex-col items-center justify-between text-center">
               <div className="min-h-[84px] flex flex-col items-center justify-center">
                 {activeSlide.title ? (
@@ -566,7 +553,6 @@ export default function App() {
                   {activeSlide.caption}
                 </p>
 
-                {/* Interactive Carousel Indicators */}
                 <div className="flex items-center justify-center gap-2 mt-5">
                   {SLIDES.map((s, i) => (
                     <button
@@ -588,7 +574,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* Right Column: Login / Sign Up / Forgot Password (Exact match to image.png) */}
+            {/* Right Column: Login / Sign Up / Forgot Password */}
             <div className="lg:col-span-6 p-6 sm:p-10 flex flex-col justify-center bg-white">
               {activeTab !== "forgot" && (
                 <div
@@ -602,7 +588,7 @@ export default function App() {
                     aria-selected={activeTab === "login"}
                     className={`py-2.5 px-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
                       activeTab === "login"
-                        ? "bg-white text-slate-900 shadow-xs"
+                        ? "bg-white text-slate-900 shadow-sm"
                         : "bg-transparent text-slate-500 hover:text-slate-900"
                     }`}
                     onClick={() => setActiveTab("login")}
@@ -615,7 +601,7 @@ export default function App() {
                     aria-selected={activeTab === "register"}
                     className={`py-2.5 px-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
                       activeTab === "register"
-                        ? "bg-white text-slate-900 shadow-xs"
+                        ? "bg-white text-slate-900 shadow-sm"
                         : "bg-transparent text-slate-500 hover:text-slate-900"
                     }`}
                     onClick={() => setActiveTab("register")}
@@ -640,7 +626,7 @@ export default function App() {
                         const p = await getUserProfile(user.uid);
                         if (p) setUserProfile(p);
                       }
-                    } catch (_e) {
+                    } catch {
                       // non-blocking
                     }
                     setFlowStep("setupIntro");
@@ -658,9 +644,7 @@ export default function App() {
           </div>
         )}
 
-        {/* =============================================================== */}
-        {/* LOADING PROFILE                                                 */}
-        {/* =============================================================== */}
+        {/* LOADING PROFILE */}
         {navSection === "home" && currentUser && isLoadingProfile && (
           <div className="w-full max-w-[460px] bg-white border border-slate-200 rounded-3xl shadow-card p-10 text-center">
             <div className="text-sm font-semibold text-slate-500">
@@ -669,9 +653,7 @@ export default function App() {
           </div>
         )}
 
-        {/* =============================================================== */}
-        {/* STEP B: SETUP INTRO SCREEN (Matches Mobile SetupIntroScreen)    */}
-        {/* =============================================================== */}
+        {/* STEP B: SETUP INTRO SCREEN */}
         {navSection === "home" && currentUser && !isLoadingProfile && flowStep === "setupIntro" && (
           <div className="w-full max-w-[460px] bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-8">
             <div className="flex justify-center mb-2">
@@ -743,11 +725,9 @@ export default function App() {
           </div>
         )}
 
-        {/* =============================================================== */}
-        {/* STEP C: 3-STEP ONBOARDING (Matches Mobile OnboardingScreen)     */}
-        {/* =============================================================== */}
+        {/* STEP C: 4-STEP ONBOARDING */}
         {navSection === "home" && currentUser && !isLoadingProfile && flowStep === "onboarding" && (
-          <div className="w-full max-w-[520px] bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-8">
+          <div className="w-full max-w-[540px] bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-8">
             <Onboarding
               user={currentUser}
               initialData={{
@@ -769,9 +749,7 @@ export default function App() {
           </div>
         )}
 
-        {/* =============================================================== */}
-        {/* STEP D: ALL SET SCREEN (Matches Mobile AllSetScreen, No Pills)  */}
-        {/* =============================================================== */}
+        {/* STEP D: ALL SET SCREEN */}
         {navSection === "home" && currentUser && !isLoadingProfile && flowStep === "allSet" && (
           <div className="w-full max-w-[460px] bg-white border border-slate-200 rounded-3xl shadow-card p-8 sm:p-10 text-center">
             <div className="relative w-36 h-36 mx-auto mb-6 flex items-center justify-center">
@@ -788,7 +766,7 @@ export default function App() {
               You&apos;re All Set!
             </h1>
             <p className="text-sm text-slate-500 leading-relaxed mt-3 max-w-[320px] mx-auto">
-              Your dietary preferences, allergies, health conditions, and household details have been saved. Let&apos;s start planning your meals.
+              Your dietary preferences, cooking style, allergies, health conditions, and household details have been saved. Let&apos;s explore Filipino recipes tailored for you.
             </p>
 
             <button
@@ -802,65 +780,95 @@ export default function App() {
           </div>
         )}
 
-        {/* =============================================================== */}
-        {/* STEP E: HOME PROFILE SCREEN (Matches Mobile HomeScreen)         */}
-        {/* =============================================================== */}
+        {/* STEP E: HOME PROFILE SCREEN */}
         {navSection === "home" && currentUser && !isLoadingProfile && (flowStep === "home" || !flowStep) && (
-          <div className="w-full max-w-[540px]">
+          <div className="w-full max-w-[560px]">
+            {/* Admin Return Shortcut Banner if signed in as Admin/Super Admin */}
+            {isAdminOrSuper && (
+              <div className="mb-4 p-4 rounded-2xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">
+                    {userProfile?.role === "super_admin" ? "Super Admin Session" : "Admin Session"}
+                  </div>
+                  <div className="text-xs text-slate-200 mt-0.5">
+                    You are previewing the KusinApp Companion Web view.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => switchPortal("admin")}
+                  className="h-9 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold cursor-pointer"
+                >
+                  Open Admin Portal →
+                </button>
+              </div>
+            )}
+
             {/* Top Greeting */}
-            <div className="flex items-center gap-3.5 mb-5">
-              <div className="w-12 h-12 rounded-full bg-amber-100 border border-amber-200 grid place-items-center text-lg font-extrabold text-amber-800 shrink-0">
-                {first[0]?.toUpperCase() || "K"}
+            <div className="flex items-center justify-between gap-3 mb-5">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-full bg-amber-100 border border-amber-200 grid place-items-center text-lg font-extrabold text-amber-800 shrink-0">
+                  {first[0]?.toUpperCase() || "K"}
+                </div>
+                <div>
+                  <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+                    Mabuhay, {first}!
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-500">
+                    Your digital sous-chef is synced and ready to cook.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                  Mabuhay, {first}!
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500">
-                  Your digital sous-chef is synced and ready to cook.
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => navigateSection("catalog")}
+                className="h-10 px-4 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shrink-0 shadow-sm cursor-pointer"
+              >
+                Recipes →
+              </button>
             </div>
 
             {/* Setup / Update Preferences Card */}
-            <button
-              type="button"
-              onClick={() =>
-                userProfile?.onboardingCompleted
-                  ? confirmRetakeOnboarding()
-                  : setFlowStep("setupIntro")
-              }
-              className="w-full flex items-center gap-3.5 p-4 mb-4 rounded-2xl bg-amber-50/90 hover:bg-amber-100/70 border border-amber-200 text-left transition-all cursor-pointer"
-            >
-              <div className="w-11 h-11 rounded-xl bg-amber-200/80 text-amber-800 grid place-items-center shrink-0">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <line x1="4" y1="21" x2="4" y2="14" />
-                  <line x1="4" y1="10" x2="4" y2="3" />
-                  <line x1="12" y1="21" x2="12" y2="12" />
-                  <line x1="12" y1="8" x2="12" y2="3" />
-                  <line x1="20" y1="21" x2="20" y2="16" />
-                  <line x1="20" y1="12" x2="20" y2="3" />
-                  <line x1="1" y1="14" x2="7" y2="14" />
-                  <line x1="9" y1="8" x2="15" y2="8" />
-                  <line x1="17" y1="16" x2="23" y2="16" />
-                </svg>
-              </div>
-              <div className="flex-1">
-                <div className="text-sm font-extrabold text-slate-900">
-                  {userProfile?.onboardingCompleted
-                    ? "Update your Kusina Preferences"
-                    : "Finish setting up your kusina"}
+            {!isAdminOrSuper && (
+              <button
+                type="button"
+                onClick={() =>
+                  userProfile?.onboardingCompleted
+                    ? confirmRetakeOnboarding()
+                    : setFlowStep("setupIntro")
+                }
+                className="w-full flex items-center gap-3.5 p-4 mb-4 rounded-2xl bg-amber-50/90 hover:bg-amber-100/70 border border-amber-200 text-left transition-all cursor-pointer"
+              >
+                <div className="w-11 h-11 rounded-xl bg-amber-200/80 text-amber-800 grid place-items-center shrink-0">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <line x1="4" y1="21" x2="4" y2="14" />
+                    <line x1="4" y1="10" x2="4" y2="3" />
+                    <line x1="12" y1="21" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12" y2="3" />
+                    <line x1="20" y1="21" x2="20" y2="16" />
+                    <line x1="20" y1="12" x2="20" y2="3" />
+                    <line x1="1" y1="14" x2="7" y2="14" />
+                    <line x1="9" y1="8" x2="15" y2="8" />
+                    <line x1="17" y1="16" x2="23" y2="16" />
+                  </svg>
                 </div>
-                <div className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                  Customize household size, dietary restrictions, comorbidities, and health goals.
+                <div className="flex-1">
+                  <div className="text-sm font-extrabold text-slate-900">
+                    {userProfile?.onboardingCompleted
+                      ? "Update your Kusina Preferences"
+                      : "Finish setting up your kusina"}
+                  </div>
+                  <div className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                    Customize household size, cooking style, dietary restrictions, comorbidities, and health goals.
+                  </div>
                 </div>
-              </div>
-              <span className="text-xl font-bold text-amber-700">›</span>
-            </button>
+                <span className="text-xl font-bold text-amber-700">›</span>
+              </button>
+            )}
 
-            {/* Profile Card matching Mobile HomeScreen */}
+            {/* Profile Card */}
             <div className="bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-7">
-              <div className="w-15 h-15 rounded-full bg-amber-100 border-2 border-amber-200 grid place-items-center text-2xl font-extrabold text-amber-800 mx-auto mb-2.5">
+              <div className="w-16 h-16 rounded-full bg-amber-100 border-2 border-amber-200 grid place-items-center text-2xl font-extrabold text-amber-800 mx-auto mb-2.5">
                 {first[0]?.toUpperCase() || "K"}
               </div>
               <h2 className="text-lg font-extrabold text-slate-900 text-center mb-4">
@@ -891,13 +899,28 @@ export default function App() {
                       </span>
                     </div>
                     <div className="flex justify-between py-3 gap-4">
-                      <span className="text-slate-500">Age & Biological Sex</span>
+                      <span className="text-slate-500">Cooking Style</span>
                       <span className="font-bold text-slate-900 text-right">
-                        {ob.age} yrs · {capitalize(ob.gender)}
+                        {SKILL_LABELS[ob.cookingSkill] || capitalize(ob.cookingSkill)} ·{" "}
+                        {ob.vegTexture || "Balanced"} Veg · {ob.spiceLevel || "Mild"}
+                      </span>
+                    </div>
+                    {Array.isArray(ob.preferredMethods) && ob.preferredMethods.length > 0 && (
+                      <div className="flex justify-between py-3 gap-4">
+                        <span className="text-slate-500">Favorite Methods</span>
+                        <span className="font-bold text-slate-900 text-right">
+                          {ob.preferredMethods.join(", ")}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between py-3 gap-4">
+                      <span className="text-slate-500">Age &amp; Biological Sex</span>
+                      <span className="font-bold text-slate-900 text-right">
+                        {ob.age} yrs · {ob.gender === "other" ? "Neutral" : capitalize(ob.gender)}
                       </span>
                     </div>
                     <div className="flex justify-between py-3 gap-4">
-                      <span className="text-slate-500">Height & Weight</span>
+                      <span className="text-slate-500">Height &amp; Weight</span>
                       <span className="font-bold text-slate-900 text-right">
                         {ob.heightCm} cm · {ob.weightKg} kg
                       </span>
@@ -919,7 +942,7 @@ export default function App() {
                       </span>
                     </div>
                     <div className="flex justify-between py-3 gap-4">
-                      <span className="text-slate-500">Allergies & Diet</span>
+                      <span className="text-slate-500">Allergies &amp; Diet</span>
                       <span className="font-bold text-slate-900 text-right">
                         {Array.isArray(ob.dietaryRestrictions) && ob.dietaryRestrictions.length
                           ? ob.dietaryRestrictions.join(", ")
@@ -972,13 +995,12 @@ export default function App() {
         </button>
       </footer>
 
-      {/* Get Mobile App Modal */}
       <ConfirmationModal
         isOpen={mobileAppModalOpen}
         onClose={() => setMobileAppModalOpen(false)}
         onConfirm={() => setMobileAppModalOpen(false)}
         title="Get the KusinApp Mobile App"
-        message="Experience KusinApp on iOS and Android via Expo Go! Run `npx expo start` inside the `/mobile` directory and scan the QR code with your iPhone Camera or Android Expo Go app. Your account, health metrics, allergies, and comorbidities sync automatically in real time."
+        message="Experience KusinApp on iOS and Android via Expo Go! Run `npx expo start` inside the `/mobile` directory and scan the QR code with your iPhone Camera or Android Expo Go app. Your account, health metrics, allergies, cooking style, and recipes sync automatically in real time."
         confirmText="Got it"
         cancelText=""
       />

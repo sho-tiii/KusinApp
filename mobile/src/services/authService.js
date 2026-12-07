@@ -83,7 +83,9 @@ export function calculateBMR(weightKg, heightCm, age, gender = "male") {
   const a = parseInt(age, 10);
   if (!w || !h || !a) return 0;
   const base = 10 * w + 6.25 * h - 5 * a;
-  return Math.round(gender === "female" ? base - 161 : base + 5);
+  if (gender === "female") return Math.round(base - 161);
+  if (gender === "other") return Math.round(base - 78);
+  return Math.round(base + 5);
 }
 
 /* ------------------------------------------------------------------ */
@@ -121,7 +123,7 @@ export async function sendMobilePasswordResetLink(email) {
 }
 
 // Keep legacy exports as no-op helpers in case referenced
-export function requestSignupVerificationCode(email) {
+export function requestSignupVerificationCode() {
   return "LINK";
 }
 
@@ -219,6 +221,7 @@ export async function signInOrRegisterWithGoogleMobile(email, password, displayN
         displayName: user.displayName || displayName || trimmedEmail.split("@")[0],
         email: trimmedEmail,
         authProvider: "google",
+        agreedToTerms: true,
         role: "user",
         onboardingCompleted: false,
         createdAt: serverTimestamp(),
@@ -246,6 +249,7 @@ export async function signInOrRegisterWithGoogleMobile(email, password, displayN
           displayName: nameToUse,
           email: trimmedEmail,
           authProvider: "google",
+          agreedToTerms: true,
           role: "user",
           onboardingCompleted: false,
           createdAt: serverTimestamp(),
@@ -275,6 +279,7 @@ export async function loginWithGoogleIdToken(idToken, accessToken) {
         uid: user.uid,
         displayName: user.displayName || "KusinApp Chef",
         email: user.email,
+        agreedToTerms: true,
         role: "user",
         onboardingCompleted: false,
         createdAt: serverTimestamp(),
@@ -317,7 +322,7 @@ export async function saveMobileOnboarding(uid, data) {
   const age = parseInt(data.age, 10);
   const height = parseFloat(data.heightCm);
   const weight = parseFloat(data.weightKg);
-  if (!data.gender) throw new Error("Please select your biological sex (Female or Male).");
+  if (!data.gender) throw new Error("Please select your biological sex option.");
   if (!age || age < 10 || age > 120) throw new Error("Please enter a valid age between 10 and 120.");
   if (!height || height < 50 || height > 250) throw new Error("Please enter a valid height between 50 and 250 cm.");
   if (!weight || weight < 20 || weight > 300) throw new Error("Please enter a valid weight between 20 and 300 kg.");
@@ -337,6 +342,12 @@ export async function saveMobileOnboarding(uid, data) {
       ? data.comorbidities
       : ["none"];
 
+  const cookingSkill =
+    data.cookingSkill || (goals.includes("learn_to_cook") ? "beginner" : "intermediate");
+  const vegTexture = data.vegTexture || "Balanced";
+  const spiceLevel = data.spiceLevel || "Mild";
+  const preferredMethods = Array.isArray(data.preferredMethods) ? data.preferredMethods : [];
+
   const payload = {
     age,
     gender: data.gender,
@@ -352,12 +363,16 @@ export async function saveMobileOnboarding(uid, data) {
     household: data.household || "just_me",
     goals,
     dietaryRestrictions: Array.isArray(data.dietaryRestrictions) ? data.dietaryRestrictions : [],
-    cookingSkill: goals.includes("learn_to_cook") ? "beginner" : "intermediate",
+    cookingSkill,
+    vegTexture,
+    spiceLevel,
+    preferredMethods,
     completedAt: serverTimestamp(),
   };
 
   await set(ref(db, `users/${uid}/onboarding`), payload);
   await update(ref(db, `users/${uid}`), {
+    gender: data.gender,
     userPersona,
     onboardingCompleted: true,
     onboardingSkipped: false,

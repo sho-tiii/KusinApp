@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { calculateBMI, calculateBMR, saveUserOnboarding } from "../../services/authService";
+import { COOKING_METHODS, SPICE_LEVELS, VEG_TEXTURES } from "../../data/starterRecipes";
 import ConfirmationModal from "../common/ConfirmationModal";
 
 const HOUSEHOLDS = [
@@ -51,6 +52,18 @@ const COMORBIDITIES = [
   { id: "gerd_acid_reflux", label: "Acid Reflux / GERD" },
 ];
 
+const COOKING_SKILLS = [
+  { id: "beginner", label: "Beginner", desc: "Simple steps & everyday staples" },
+  { id: "intermediate", label: "Home Cook", desc: "Comfortable with classic Pinoy ulam" },
+  { id: "advanced", label: "Confident", desc: "Loves regional & multi-step dishes" },
+];
+
+const VEG_TEXTURE_DESC = {
+  "Crisp-Tender": "Lightly cooked with fresh crunch",
+  Balanced: "Tender yet holds shape well",
+  Soft: "Well-cooked and comforting",
+};
+
 const WEIGHT_GOALS = [
   { id: "maintain", label: "Maintain", icon: "scale" },
   { id: "gain", label: "Gain", icon: "trend" },
@@ -58,7 +71,7 @@ const WEIGHT_GOALS = [
 ];
 
 const LIMITS = {
-  age: { min: 10, max: 120, step: 1, defaultVal: 25, label: "Age", unit: "yrs" },
+  age: { min: 10, max: 120, step: 1, defaultVal: 25, label: "Age", unit: "yrs", integerOnly: true },
   heightCm: { min: 50, max: 250, step: 1, defaultVal: 165, label: "Height", unit: "cm" },
   weightKg: { min: 20, max: 300, step: 1, defaultVal: 60, label: "Weight", unit: "kg" },
 };
@@ -129,6 +142,13 @@ function VectorIcon({ name, active }) {
           <path d="M15 4h5v5" />
         </svg>
       );
+    case "neutral":
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="7" />
+          <line x1="9" y1="12" x2="15" y2="12" />
+        </svg>
+      );
     case "scale":
       return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -160,8 +180,9 @@ function VectorIcon({ name, active }) {
 export default function Onboarding({ user, initialData, onComplete, onCancel }) {
   const [step, setStep] = useState(1);
 
-  // Unselected by default unless editing existing profile
+  // Step 1
   const [household, setHousehold] = useState(initialData?.household || "");
+  // Step 2
   const [goals, setGoals] = useState(Array.isArray(initialData?.goals) ? initialData.goals : []);
   const [dietaryRestrictions, setDietaryRestrictions] = useState(
     Array.isArray(initialData?.dietaryRestrictions) ? initialData.dietaryRestrictions : []
@@ -169,7 +190,14 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
   const [comorbidities, setComorbidities] = useState(
     Array.isArray(initialData?.comorbidities) ? initialData.comorbidities : []
   );
-
+  // Step 3 (US-03 Detailed Cooking Preferences)
+  const [cookingSkill, setCookingSkill] = useState(initialData?.cookingSkill || "");
+  const [vegTexture, setVegTexture] = useState(initialData?.vegTexture || "");
+  const [spiceLevel, setSpiceLevel] = useState(initialData?.spiceLevel || "");
+  const [preferredMethods, setPreferredMethods] = useState(
+    Array.isArray(initialData?.preferredMethods) ? initialData.preferredMethods : []
+  );
+  // Step 4 (Health Goals)
   const [gender, setGender] = useState(initialData?.gender || "");
   const [age, setAge] = useState(initialData?.age ? String(initialData.age) : "");
   const [heightCm, setHeightCm] = useState(
@@ -202,7 +230,7 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
     ? { label: "Overweight", color: "#F97316" }
     : { label: "Obese", color: "#DC2626" };
 
-  const toggleItem = (list, setList, id) => {
+  const toggleItem = (setList, id) => {
     setList((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
@@ -221,8 +249,7 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
 
   const openMetricEditor = (field) => {
     const lim = LIMITS[field];
-    const currentVal =
-      field === "age" ? age : field === "heightCm" ? heightCm : weightKg;
+    const currentVal = field === "age" ? age : field === "heightCm" ? heightCm : weightKg;
     setEditorText(currentVal ? String(currentVal) : String(lim.defaultVal));
     setEditingField(field);
   };
@@ -230,7 +257,8 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
   const saveMetricEditor = () => {
     if (!editingField) return;
     const lim = LIMITS[editingField];
-    const num = parseFloat(editorText) || 0;
+    const parsed = lim.integerOnly ? parseInt(editorText, 10) : parseFloat(editorText);
+    const num = Number.isNaN(parsed) ? 0 : parsed;
     if (num < lim.min || num > lim.max) return;
     if (editingField === "age") setAge(String(num));
     if (editingField === "heightCm") setHeightCm(String(num));
@@ -264,11 +292,24 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
       return;
     }
 
-    // Step 3 validation
+    if (step === 3) {
+      if (!cookingSkill || !vegTexture || !spiceLevel) {
+        setErrorModal({
+          title: "Complete Your Cooking Style",
+          message:
+            "Please select your cooking skill level, vegetable texture preference, and spice tolerance so we can personalize your recipes.",
+        });
+        return;
+      }
+      setStep(4);
+      return;
+    }
+
+    // Step 4 validation
     if (!gender) {
       setErrorModal({
         title: "Biological Sex Required",
-        message: "Please select Female or Male so we can accurately compute your daily calorie needs.",
+        message: "Please select an option so we can estimate your daily calorie baseline.",
       });
       return;
     }
@@ -294,6 +335,10 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
         goals,
         dietaryRestrictions,
         comorbidities,
+        cookingSkill,
+        vegTexture,
+        spiceLevel,
+        preferredMethods,
         gender,
         age,
         heightCm,
@@ -318,14 +363,14 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
     : 0;
 
   const activeLim = editingField ? LIMITS[editingField] : null;
-  const editorNum = parseFloat(editorText) || 0;
+  const editorNum = activeLim?.integerOnly ? parseInt(editorText, 10) || 0 : parseFloat(editorText) || 0;
   const editorValid = activeLim
     ? editorNum >= activeLim.min && editorNum <= activeLim.max
     : false;
 
   return (
     <div className="w-full">
-      {/* Top Bar matching Mobile OnboardingScreen */}
+      {/* Top Bar */}
       <div className="flex items-center justify-between mb-6">
         <button
           type="button"
@@ -338,10 +383,10 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
 
         <div className="flex flex-col items-end">
           <span className="text-[11px] font-bold tracking-widest uppercase text-slate-400">
-            STEP {step} OF 3
+            STEP {step} OF 4
           </span>
           <div className="flex items-center gap-1.5 mt-1.5">
-            {[1, 2, 3].map((i) => (
+            {[1, 2, 3, 4].map((i) => (
               <span
                 key={i}
                 className={`h-1.5 rounded-full transition-all duration-300 ${
@@ -373,11 +418,11 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
                   onClick={() => setHousehold(h.id)}
                   className={`w-full flex items-center gap-4 p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                     sel
-                      ? "border-amber-500 bg-amber-50/80 border-[1.6px]"
+                      ? "border-amber-500 bg-amber-50/80 border-2"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
-                  <div className="w-19 h-19 rounded-xl bg-slate-100/80 grid place-items-center shrink-0 overflow-hidden">
+                  <div className="w-20 h-20 rounded-xl bg-slate-100/80 grid place-items-center shrink-0 overflow-hidden">
                     <img
                       src={h.image}
                       alt={h.title}
@@ -385,12 +430,8 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
                     />
                   </div>
                   <div className="flex-1">
-                    <div className="text-lg font-extrabold text-slate-900">
-                      {h.title}
-                    </div>
-                    <div className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                      {h.desc}
-                    </div>
+                    <div className="text-lg font-extrabold text-slate-900">{h.title}</div>
+                    <div className="text-xs text-slate-500 mt-0.5 leading-relaxed">{h.desc}</div>
                   </div>
                 </button>
               );
@@ -403,10 +444,10 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
       {step === 2 && (
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Set your goals & preferences
+            Set your goals &amp; diet
           </h1>
           <p className="mt-1.5 mb-5 text-sm text-slate-500 leading-relaxed">
-            Tailor your Pinoy meal plans to your nutritional targets, allergies, and health needs.
+            Tailor your Pinoy meal plans to your eating profile, allergies, and health needs.
           </p>
 
           <div className="grid grid-cols-2 gap-2.5 mb-5">
@@ -416,10 +457,10 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
                 <button
                   key={g.id}
                   type="button"
-                  onClick={() => toggleItem(goals, setGoals, g.id)}
+                  onClick={() => toggleItem(setGoals, g.id)}
                   className={`h-24 rounded-2xl border flex flex-col items-center justify-center gap-2 transition-all cursor-pointer ${
                     sel
-                      ? "border-amber-500 bg-amber-50/80 border-[1.6px]"
+                      ? "border-amber-500 bg-amber-50/80 border-2"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
@@ -437,7 +478,7 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
           </div>
 
           <div className="text-[11.5px] font-bold tracking-wider uppercase text-slate-500 mb-2.5">
-            Dietary Restrictions & Allergies
+            Dietary Restrictions &amp; Allergies
           </div>
           <div className="flex flex-wrap gap-2 mb-5">
             {DIETS.map((d) => {
@@ -446,7 +487,7 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
                 <button
                   key={d}
                   type="button"
-                  onClick={() => toggleItem(dietaryRestrictions, setDietaryRestrictions, d)}
+                  onClick={() => toggleItem(setDietaryRestrictions, d)}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                     sel
                       ? "border-amber-500 bg-amber-50 text-amber-800 font-bold"
@@ -486,8 +527,121 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
         </div>
       )}
 
-      {/* STEP 3: LET'S SET YOUR HEALTH GOALS (STRICT GRID, UNSELECTED INITIAL STATE) */}
+      {/* STEP 3: YOUR COOKING STYLE (US-03 Detailed Cooking Preferences) */}
       {step === 3 && (
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+            Your cooking style
+          </h1>
+          <p className="mt-1.5 mb-5 text-sm text-slate-500 leading-relaxed">
+            Tell us how you like your vegetables cooked, spice comfort, and favorite cooking styles.
+          </p>
+
+          <div className="text-[11.5px] font-bold tracking-wider uppercase text-slate-500 mb-2">
+            Cooking Experience
+          </div>
+          <div className="grid grid-cols-3 gap-2 mb-5">
+            {COOKING_SKILLS.map((sk) => {
+              const sel = cookingSkill === sk.id;
+              return (
+                <button
+                  key={sk.id}
+                  type="button"
+                  onClick={() => setCookingSkill(sk.id)}
+                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                    sel
+                      ? "border-amber-500 bg-amber-50/80 border-2"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <div className={`text-xs font-extrabold ${sel ? "text-amber-800" : "text-slate-900"}`}>
+                    {sk.label}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">{sk.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="text-[11.5px] font-bold tracking-wider uppercase text-slate-500 mb-2">
+            How do you like your vegetables cooked?
+          </div>
+          <div className="grid grid-cols-3 gap-2 mb-5">
+            {VEG_TEXTURES.map((tex) => {
+              const sel = vegTexture === tex;
+              return (
+                <button
+                  key={tex}
+                  type="button"
+                  onClick={() => setVegTexture(tex)}
+                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                    sel
+                      ? "border-amber-500 bg-amber-50/80 border-2"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <div className={`text-xs font-extrabold ${sel ? "text-amber-800" : "text-slate-900"}`}>
+                    {tex}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                    {VEG_TEXTURE_DESC[tex]}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="text-[11.5px] font-bold tracking-wider uppercase text-slate-500 mb-2">
+            Spice Tolerance
+          </div>
+          <div className="grid grid-cols-3 gap-2 mb-5">
+            {SPICE_LEVELS.map((sp) => {
+              const sel = spiceLevel === sp;
+              return (
+                <button
+                  key={sp}
+                  type="button"
+                  onClick={() => setSpiceLevel(sp)}
+                  className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                    sel
+                      ? "border-amber-500 bg-amber-50 text-amber-800 border-2"
+                      : "border-slate-200 bg-white text-slate-800 hover:border-slate-300"
+                  }`}
+                >
+                  {sp}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="text-[11.5px] font-bold tracking-wider uppercase text-slate-500 mb-2">
+            Preferred Cooking Methods (Optional)
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {COOKING_METHODS.map((m) => {
+              const sel = preferredMethods.includes(m);
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => toggleItem(setPreferredMethods, m)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    sel
+                      ? "border-amber-500 bg-amber-50 text-amber-800 font-bold"
+                      : "border-slate-200 bg-white text-slate-800 hover:border-slate-300"
+                  }`}
+                >
+                  {sel && <span className="text-amber-700 font-extrabold">✓</span>}
+                  <span>{m}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* STEP 4: HEALTH GOALS & BMI/BMR */}
+      {step === 4 && (
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
             Let&apos;s set your health goals
@@ -496,11 +650,12 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
             We&apos;ll use this to work out your daily calories. You can change it anytime.
           </p>
 
-          {/* Row 1: Biological Sex (50/50 split) */}
-          <div className="grid grid-cols-2 gap-2.5 mb-3">
+          {/* Row 1: Biological Sex (3 clean options matching Sign Up) */}
+          <div className="grid grid-cols-3 gap-2.5 mb-3">
             {[
               ["female", "Female", "female"],
               ["male", "Male", "male"],
+              ["other", "Neutral", "neutral"],
             ].map(([id, label, icon]) => {
               const sel = gender === id;
               return (
@@ -508,24 +663,20 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
                   key={id}
                   type="button"
                   onClick={() => setGender(id)}
-                  className={`min-h-[96px] py-3.5 rounded-2xl border flex flex-col items-center justify-center transition-all cursor-pointer ${
+                  className={`min-h-[92px] py-3 rounded-2xl border flex flex-col items-center justify-center transition-all cursor-pointer ${
                     sel
-                      ? "border-amber-500 bg-amber-50/80 border-[1.6px]"
+                      ? "border-amber-500 bg-amber-50/80 border-2"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
                   <div
-                    className={`w-11 h-11 rounded-full grid place-items-center mb-2 ${
+                    className={`w-10 h-10 rounded-full grid place-items-center mb-1.5 ${
                       sel ? "bg-amber-100" : "bg-indigo-50/80"
                     }`}
                   >
                     <VectorIcon name={icon} active={sel} />
                   </div>
-                  <span
-                    className={`text-sm font-bold ${
-                      sel ? "text-amber-700" : "text-slate-900"
-                    }`}
-                  >
+                  <span className={`text-xs font-bold ${sel ? "text-amber-700" : "text-slate-900"}`}>
                     {label}
                   </span>
                 </button>
@@ -533,7 +684,7 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
             })}
           </div>
 
-          {/* Row 2: Metrics (1/3, 1/3, 1/3 split) */}
+          {/* Row 2: Metrics */}
           <div className="grid grid-cols-3 gap-2.5 mb-3">
             {[
               ["age", "AGE", "yrs", age],
@@ -575,15 +726,10 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
                 <div className="text-xs text-slate-500 font-medium">
                   Your BMI {estimatedBMR > 0 ? `· ~${estimatedBMR} kcal/day` : ""}
                 </div>
-                <div className="text-2xl font-extrabold text-slate-900 mt-0.5">
-                  {bmi || "—"}
-                </div>
+                <div className="text-2xl font-extrabold text-slate-900 mt-0.5">{bmi || "—"}</div>
               </div>
               <div className="text-right">
-                <span
-                  className="text-xs font-bold"
-                  style={{ color: range.color }}
-                >
+                <span className="text-xs font-bold" style={{ color: range.color }}>
                   ● {range.label}
                 </span>
               </div>
@@ -608,11 +754,7 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
                 <span style={{ flex: 4.5 }}>Under</span>
                 <span
                   style={{ flex: 6.5 }}
-                  className={
-                    range.label === "Healthy range"
-                      ? "text-emerald-700 font-bold"
-                      : ""
-                  }
+                  className={range.label === "Healthy range" ? "text-emerald-700 font-bold" : ""}
                 >
                   Healthy
                 </span>
@@ -626,7 +768,7 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
             </div>
           </div>
 
-          {/* Row 4: Weight Goal (1/3, 1/3, 1/3 split) */}
+          {/* Row 4: Weight Goal */}
           <div className="grid grid-cols-3 gap-2.5">
             {WEIGHT_GOALS.map((g) => {
               const sel = weightGoal === g.id;
@@ -637,22 +779,18 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
                   onClick={() => setWeightGoal(g.id)}
                   className={`min-h-[96px] py-3.5 rounded-2xl border flex flex-col items-center justify-center transition-all cursor-pointer ${
                     sel
-                      ? "border-amber-500 bg-amber-50/80 border-[1.6px]"
+                      ? "border-amber-500 bg-amber-50/80 border-2"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
                   <div
-                    className={`w-9.5 h-9.5 rounded-full grid place-items-center mb-2 ${
+                    className={`w-10 h-10 rounded-full grid place-items-center mb-2 ${
                       sel ? "bg-amber-100" : "bg-indigo-50/80"
                     }`}
                   >
                     <VectorIcon name={g.icon} active={sel} />
                   </div>
-                  <span
-                    className={`text-sm font-bold ${
-                      sel ? "text-amber-700" : "text-slate-900"
-                    }`}
-                  >
+                  <span className={`text-sm font-bold ${sel ? "text-amber-700" : "text-slate-900"}`}>
                     {g.label}
                   </span>
                 </button>
@@ -671,7 +809,7 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
           className="w-full h-14 py-3.5 px-6 bg-amber-500 hover:bg-amber-600 rounded-full text-base font-extrabold text-white shadow-[0_8px_20px_-4px_rgba(245,158,11,0.45)] inline-flex items-center justify-center gap-2 transition-all disabled:opacity-55 cursor-pointer"
           style={{ minHeight: "54px" }}
         >
-          {isSubmitting ? "Saving..." : "Continue →"}
+          {isSubmitting ? "Saving..." : step === 4 ? "Finish Setup →" : "Continue →"}
         </button>
         <div className="text-center text-[11.5px] text-slate-400 mt-2.5">
           You can customize your preferences anytime in Settings
@@ -684,14 +822,16 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm animate-fade-in"
           onClick={() => setEditingField(null)}
         >
-          <div
+          <form
             className="w-full max-w-[400px] bg-white border border-slate-200 rounded-3xl shadow-modal p-6 animate-scale-in"
             onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (editorValid) saveMetricEditor();
+            }}
           >
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-extrabold text-slate-900 m-0">
-                Set {activeLim.label}
-              </h3>
+              <h3 className="text-xl font-extrabold text-slate-900 m-0">Set {activeLim.label}</h3>
               <button
                 type="button"
                 onClick={() => setEditingField(null)}
@@ -720,14 +860,13 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
               </button>
               <input
                 type="number"
+                step={activeLim.integerOnly ? "1" : "any"}
                 value={editorText}
                 onChange={(e) => setEditorText(e.target.value)}
                 className="w-28 h-14 py-2 rounded-xl border-2 border-amber-500 text-center text-2xl font-extrabold text-slate-900 outline-none"
                 autoFocus
               />
-              <span className="text-sm font-semibold text-slate-500">
-                {activeLim.unit}
-              </span>
+              <span className="text-sm font-semibold text-slate-500">{activeLim.unit}</span>
               <button
                 type="button"
                 onClick={() =>
@@ -761,19 +900,17 @@ export default function Onboarding({ user, initialData, onComplete, onCancel }) 
                 Cancel
               </button>
               <button
-                type="button"
+                type="submit"
                 disabled={!editorValid}
-                onClick={saveMetricEditor}
                 className="h-11 rounded-xl bg-amber-500 hover:bg-amber-600 text-sm font-bold text-white disabled:opacity-50 cursor-pointer"
               >
                 Save
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 
-      {/* Shared Confirmation / Validation Modal */}
       <ConfirmationModal
         isOpen={!!errorModal}
         onClose={() => setErrorModal(null)}
