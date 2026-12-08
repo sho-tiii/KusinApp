@@ -283,11 +283,15 @@ export async function saveUserOnboarding(uid, onboardingData) {
   };
 
   try {
-    const onboardingRef = ref(db, `users/${uid}/onboarding`);
-    await set(onboardingRef, payload);
+    const currentUser = auth?.currentUser;
+    const targetUid = currentUser?.uid || uid;
+    if (currentUser?.getIdToken) {
+      await currentUser.getIdToken();
+    }
 
-    const userRootRef = ref(db, `users/${uid}`);
+    const userRootRef = ref(db, `users/${targetUid}`);
     await update(userRootRef, {
+      onboarding: payload,
       gender: onboardingData.gender,
       userPersona,
       onboardingCompleted: true,
@@ -297,6 +301,13 @@ export async function saveUserOnboarding(uid, onboardingData) {
 
     return { ...payload, onboardingCompleted: true };
   } catch (error) {
+    const msg = String(error?.code || error?.message || "").toLowerCase();
+    if (msg.includes("permission_denied") || msg.includes("permission denied")) {
+      throw new Error(
+        "Database access was denied by Firebase Realtime Database rules. Please publish backend/database.rules.json in Firebase Console and try again.",
+        { cause: error }
+      );
+    }
     throw new Error(
       error?.message || "Failed to save onboarding assessment. Please try again.",
       { cause: error }
@@ -305,8 +316,9 @@ export async function saveUserOnboarding(uid, onboardingData) {
 }
 
 export async function skipUserOnboarding(uid) {
-  if (!uid) return;
-  await update(ref(db, `users/${uid}`), {
+  const targetUid = auth?.currentUser?.uid || uid;
+  if (!targetUid) return;
+  await update(ref(db, `users/${targetUid}`), {
     onboardingSkipped: true,
     updatedAt: serverTimestamp(),
   });

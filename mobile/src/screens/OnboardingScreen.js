@@ -214,7 +214,7 @@ export default function OnboardingScreen({ user, profile, onExit, onDone }) {
 
     setSaving(true);
     try {
-      await saveMobileOnboarding(user.uid, data);
+      await saveMobileOnboarding(user?.uid, data);
       onDone();
     } catch (e) {
       setErrorModal({

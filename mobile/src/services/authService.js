@@ -316,8 +316,15 @@ const HOUSEHOLD_TO_PERSONA = {
   family: { userPersona: "household_provider", householdSize: 4 },
 };
 
+function isPermissionDeniedError(err) {
+  const msg = String(err?.code || err?.message || "").toLowerCase();
+  return msg.includes("permission_denied") || msg.includes("permission denied");
+}
+
 export async function saveMobileOnboarding(uid, data) {
-  if (!uid) throw new Error("You need to be signed in to save your kusina setup.");
+  const currentUser = auth?.currentUser;
+  const targetUid = currentUser?.uid || uid;
+  if (!targetUid) throw new Error("You need to be signed in to save your kusina setup.");
 
   const age = parseInt(data.age, 10);
   const height = parseFloat(data.heightCm);
@@ -370,20 +377,38 @@ export async function saveMobileOnboarding(uid, data) {
     completedAt: serverTimestamp(),
   };
 
-  await set(ref(db, `users/${uid}/onboarding`), payload);
-  await update(ref(db, `users/${uid}`), {
-    gender: data.gender,
-    userPersona,
-    onboardingCompleted: true,
-    onboardingSkipped: false,
-    updatedAt: serverTimestamp(),
-  });
-  return payload;
+  try {
+    // Ensure Firebase Auth token is loaded & valid before writing to RTDB
+    if (currentUser?.getIdToken) {
+      await currentUser.getIdToken();
+    }
+
+    await update(ref(db, `users/${targetUid}`), {
+      onboarding: payload,
+      gender: data.gender,
+      userPersona,
+      onboardingCompleted: true,
+      onboardingSkipped: false,
+      updatedAt: serverTimestamp(),
+    });
+    return payload;
+  } catch (error) {
+    if (isPermissionDeniedError(error)) {
+      throw new Error(
+        "Database access was denied by Firebase Realtime Database rules. Please publish backend/database.rules.json in Firebase Console and try again."
+      );
+    }
+    throw new Error(formatAuthError(error, "Couldn't save your kusina profile. Please try again."));
+  }
 }
 
 export async function skipMobileOnboarding(uid) {
-  if (!uid) return;
-  await update(ref(db, `users/${uid}`), {
+  const targetUid = auth?.currentUser?.uid || uid;
+  if (!targetUid) return;
+  if (auth?.currentUser?.getIdToken) {
+    await auth.currentUser.getIdToken().catch(() => {});
+  }
+  await update(ref(db, `users/${targetUid}`), {
     onboardingSkipped: true,
     updatedAt: serverTimestamp(),
   });
