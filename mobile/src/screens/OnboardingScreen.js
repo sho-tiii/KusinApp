@@ -92,12 +92,6 @@ const WEIGHT_GOALS = [
   { id: "lose", label: "Lose", icon: "fire" },
 ];
 
-/**
- * 4-Step Kusina Profile Setup (US-03):
- * - Persistent top-right Skip button across all 4 steps.
- * - Plain-language health labels, collapsible Cooking Methods in Step 3,
- *   and inline optional numeric body inputs in Step 4 with live BMI calculation.
- */
 export default function OnboardingScreen({ user, profile, onExit, onSkip, onDone }) {
   const { width } = useWindowDimensions();
   const [step, setStep] = useState(0);
@@ -295,8 +289,6 @@ export default function OnboardingScreen({ user, profile, onExit, onSkip, onDone
   );
 }
 
-/* --------------------------- Step 1 --------------------------- */
-
 function HouseholdStep({ value, onChange, active }) {
   return (
     <ScrollView contentContainerStyle={styles.stepScroll} showsVerticalScrollIndicator={false}>
@@ -332,8 +324,6 @@ function HouseholdStep({ value, onChange, active }) {
     </ScrollView>
   );
 }
-
-/* --------------------------- Step 2 --------------------------- */
 
 function GoalsStep({ data, toggleIn, toggleComorbidity, active }) {
   return (
@@ -420,8 +410,6 @@ function GoalsStep({ data, toggleIn, toggleComorbidity, active }) {
   );
 }
 
-/* --------------------------- Step 3 (US-03 Cooking Style) --------------------------- */
-
 function CookingStyleStep({ data, set, toggleIn }) {
   const [showMethods, setShowMethods] = useState(
     () => Array.isArray(data.preferredMethods) && data.preferredMethods.length > 0
@@ -507,7 +495,6 @@ function CookingStyleStep({ data, set, toggleIn }) {
         })}
       </View>
 
-      {/* Collapsible Optional Preferred Cooking Methods */}
       <TouchableOpacity
         onPress={() => setShowMethods((v) => !v)}
         accessibilityRole="button"
@@ -556,8 +543,6 @@ function CookingStyleStep({ data, set, toggleIn }) {
   );
 }
 
-/* --------------------------- Step 4 (Health Goals — Inline Inputs) --------------------------- */
-
 function HealthStep({ data, set }) {
   const { bmi } = useMemo(
     () => calculateBMI(data.heightCm, data.weightKg),
@@ -584,7 +569,6 @@ function HealthStep({ data, set }) {
         Optional — enter your measurements if you want personalized daily calorie and BMI guidance.
       </Text>
 
-      {/* Row 1: Biological Sex */}
       <Text style={styles.sectionLabel}>Biological sex (optional)</Text>
       <View style={styles.gridRow}>
         {[
@@ -617,7 +601,6 @@ function HealthStep({ data, set }) {
         })}
       </View>
 
-      {/* Row 2: Direct Inline Numeric Inputs (No Extra Modals!) */}
       <Text style={styles.sectionLabel}>Body measurements (optional)</Text>
       <View style={styles.gridRow}>
         {[
@@ -658,10 +641,8 @@ function HealthStep({ data, set }) {
         })}
       </View>
 
-      {/* Row 3: Live BMI Card */}
       <BmiCard bmi={bmi} range={range} />
 
-      {/* Row 4: Weight Goal */}
       <Text style={styles.sectionLabel}>Weight goal</Text>
       <View style={styles.gridRow}>
         {WEIGHT_GOALS.map((g) => {

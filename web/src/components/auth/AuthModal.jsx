@@ -5,10 +5,6 @@ import Login from "./Login";
 import Register from "./Register";
 import ForgotPassword from "./ForgotPassword";
 
-/**
- * Unified Web Auth Modal (Login / Sign Up / Forgot Password)
- * Triggered from Navbar "Log In" / "Get Started", Guest Hero CTA, or "Save Recipe" prompt.
- */
 export default function AuthModal({
   isOpen,
   initialTab = "login",
@@ -59,7 +55,6 @@ function AuthModalBody({
         aria-label="KusinApp Account Access"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top bar with brand mark and close */}
         <div className="flex items-center justify-between gap-3 mb-5">
           <img
             src="/assets/kusinapp-logo-horizontal.png"

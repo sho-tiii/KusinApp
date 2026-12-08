@@ -4,12 +4,6 @@ import { getDatabase } from "firebase/database";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 
-/**
- * Firebase Mobile SDK Configuration
- * Cross-platform credentials mapped from:
- * - Android: /mobile/google-services.json
- * - iOS: /mobile/GoogleService-Info.plist
- */
 const firebaseConfig = {
   apiKey: Platform.select({
     ios: "AIzaSyB7cs4H4Du75Vy2VDwbs1nk-YydrhPjtgQ",
@@ -30,7 +24,6 @@ const firebaseConfig = {
 
 export const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
-// Initialize Auth with AsyncStorage persistence for React Native
 let authInstance;
 try {
   const persistence =

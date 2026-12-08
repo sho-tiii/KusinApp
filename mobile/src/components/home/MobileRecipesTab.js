@@ -35,11 +35,6 @@ const STYLE_LABELS = {
   sabaw: "Sabaw Specials",
 };
 
-/**
- * Virtualized Recipes Explorer Tab (2-col Grid & Compact List via FlatList).
- * - Maps styleFilter IDs to human labels, labels Grid/List toggle, strips loud amber "Cook Now"
- *   pills from cards, and gives List View full ₱/pax + bookmark parity.
- */
 export default function MobileRecipesTab({
   totalDishCount,
   filteredRecipes,
@@ -81,7 +76,6 @@ export default function MobileRecipesTab({
         </View>
       ) : null}
 
-      {/* Top Mode Pills: Best Matches | Explore All */}
       <View style={s.modeRow}>
         <TouchableOpacity
           style={[s.modePill, recipeMode === "matches" && s.modePillActive]}
@@ -111,7 +105,6 @@ export default function MobileRecipesTab({
         </TouchableOpacity>
       </View>
 
-      {/* Search Bar + Labeled Grid/List Toggle */}
       <View style={s.searchRow}>
         <View style={s.searchWrap}>
           <Icon name="search" size={16} color={colors.inkMuted} />
@@ -153,7 +146,6 @@ export default function MobileRecipesTab({
         </TouchableOpacity>
       </View>
 
-      {/* Meal Pills */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -206,7 +198,6 @@ export default function MobileRecipesTab({
 
     return (
       <View style={s.gridCard}>
-        {/* Clean photo + decoupled bookmark button */}
         <View style={s.gridImgWrap}>
           <TouchableOpacity
             activeOpacity={0.9}

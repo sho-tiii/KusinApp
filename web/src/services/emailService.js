@@ -1,22 +1,9 @@
 import { getWelcomeEmailHtml } from "./emailTemplates";
 
-/**
- * KusinApp Transactional Email Dispatcher Service
- * Dispatches branded HTML emails for Welcome Registration.
- * Supports:
- * 1. Resend API (VITE_RESEND_API_KEY in .env)
- * 2. EmailJS REST API (VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID, VITE_EMAILJS_PUBLIC_KEY)
- * 3. Browser Console DevTools logger with formatted preview
- */
-
-/**
- * Sends a Welcome to KusinApp email to a newly registered user.
- */
 export async function sendWelcomeEmail(email, displayName = "Chef") {
   const html = getWelcomeEmailHtml({ displayName });
   const subject = "Welcome to KusinApp!";
 
-  // 1. Resend API (https://resend.com)
   const resendApiKey = import.meta.env?.VITE_RESEND_API_KEY;
   if (resendApiKey) {
     try {
@@ -39,7 +26,6 @@ export async function sendWelcomeEmail(email, displayName = "Chef") {
     }
   }
 
-  // 2. EmailJS REST API (https://www.emailjs.com)
   const emailjsServiceId = import.meta.env?.VITE_EMAILJS_SERVICE_ID;
   const emailjsTemplateId =
     import.meta.env?.VITE_EMAILJS_WELCOME_TEMPLATE_ID || import.meta.env?.VITE_EMAILJS_TEMPLATE_ID;

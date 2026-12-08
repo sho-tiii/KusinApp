@@ -12,9 +12,6 @@ const RULES = [
   ["symbol", "A symbol"],
 ];
 
-/**
- * Admin & Super Admin Profile and Account Management (US-19 & US-27)
- */
 export default function AdminProfile({
   user,
   profile,

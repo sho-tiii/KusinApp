@@ -9,10 +9,6 @@ const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
 
-/**
- * Accessible modal focus trap, Escape key dismissal, body scroll lock,
- * and automatic focus restoration on close.
- */
 export function useModalFocusTrap({
   isOpen,
   onClose,

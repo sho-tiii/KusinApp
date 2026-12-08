@@ -58,13 +58,6 @@ const EAT_TODAY_TILES = [
   },
 ];
 
-/**
- * Distilled Mobile Home Tab:
- * - Compact merged Daily Plan + Budget strip (BMI moved to Profile tab).
- * - 4 clean ingredient chips + separate Match My Profile toggle.
- * - Photo-clean featured cards with zero repetitive amber "How To Cook" pills.
- * - 2x2 mood grid (4 options) matching Web Home.
- */
 export default function MobileHomeTab({
   first,
   ob,
@@ -85,7 +78,6 @@ export default function MobileHomeTab({
 
   return (
     <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-      {/* Top Brand + Greeting Row */}
       <FadeIn style={s.topHeader}>
         <View style={s.brandRow}>
           <Image source={LOGO_ICON} style={s.topLogo} resizeMode="contain" />
@@ -105,7 +97,6 @@ export default function MobileHomeTab({
         </TouchableOpacity>
       </FadeIn>
 
-      {/* Compact Merged Today's Plan + Budget Strip */}
       <FadeIn delay={25} style={s.todayStrip}>
         <TouchableOpacity
           style={s.todayHalf}
@@ -174,7 +165,6 @@ export default function MobileHomeTab({
         </TouchableOpacity>
       </FadeIn>
 
-      {/* What's Cooking in Your Kitchen? Search + 4 Core Chips + Separate Profile Toggle */}
       <FadeIn delay={60} style={{ marginTop: 18 }}>
         <Text style={s.sectionHeading}>What&apos;s Cooking in Your Kitchen?</Text>
         <View style={s.homeSearchWrap}>
@@ -237,7 +227,6 @@ export default function MobileHomeTab({
         ) : null}
       </FadeIn>
 
-      {/* Featured Filipino Recipes */}
       <FadeIn delay={95} style={{ marginTop: 20 }}>
         <View style={s.sectionHeaderRow}>
           <Text style={s.sectionHeading}>Featured Filipino Recipes</Text>
@@ -305,7 +294,6 @@ export default function MobileHomeTab({
         )}
       </FadeIn>
 
-      {/* What's to Eat Today? — 2x2 Grid (4 Moods) */}
       <FadeIn delay={130} style={{ marginTop: 20 }}>
         <Text style={s.sectionHeading}>What&apos;s to Eat Today?</Text>
         <View style={s.moodGrid}>

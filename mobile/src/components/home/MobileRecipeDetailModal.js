@@ -58,11 +58,6 @@ function getCookingTip(recipe) {
   return "Adjust seasoning right before serving with a squeeze of fresh calamansi or cracked pepper instead of extra salt.";
 }
 
-/**
- * Full-Screen Recipe Detail Modal with food-safety dietary/comorbidity parity,
- * sticky Ingredients | Steps tabs, Nanay's Tip, and an in-modal Slot Picker sheet
- * that preserves all checked ingredients and steps.
- */
 export default function MobileRecipeDetailModal({
   recipe,
   detailPax,
@@ -107,7 +102,6 @@ export default function MobileRecipeDetailModal({
     <Modal visible={Boolean(recipe)} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={s.safe}>
         <View style={{ flex: 1 }}>
-          {/* Top Header */}
           <View style={s.header}>
             <TouchableOpacity
               style={s.backBtn}
@@ -136,7 +130,6 @@ export default function MobileRecipeDetailModal({
           </View>
 
           <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-            {/* Clean Unobstructed Cover Photo */}
             <RecipeCoverMobile recipe={recipe} height={210} borderRadius={18} />
             {recipe.imageCredit ? <Text style={s.creditTxt}>{recipe.imageCredit}</Text> : null}
 
@@ -147,7 +140,6 @@ export default function MobileRecipeDetailModal({
 
             {recipe.description ? <Text style={s.descTxt}>{recipe.description}</Text> : null}
 
-            {/* 3 Clean Facts in Single Hairline Strip */}
             <View style={s.factsStrip}>
               <View style={s.factCell}>
                 <Text style={[s.factVal, { color: colors.primaryDark }]}>₱{perPaxCost}</Text>
@@ -165,7 +157,6 @@ export default function MobileRecipeDetailModal({
               </View>
             </View>
 
-            {/* Food Safety: Dietary & Health Condition Compatibility Tags */}
             {dietaryTags.length > 0 || comorbidityFriendly.length > 0 ? (
               <View style={s.safetySection}>
                 <Text style={s.safetyLabel}>Dietary &amp; Health Notes</Text>
@@ -186,7 +177,6 @@ export default function MobileRecipeDetailModal({
               </View>
             ) : null}
 
-            {/* 2-Tab Switch: Ingredients | Steps */}
             <View style={s.tabSwitch} accessibilityRole="tablist">
               <TouchableOpacity
                 style={[s.tabBtn, activeTab === "ingredients" && s.tabBtnActive]}
@@ -311,7 +301,6 @@ export default function MobileRecipeDetailModal({
             )}
           </ScrollView>
 
-          {/* Sticky Bottom CTA */}
           <View style={s.stickyFooter}>
             <PrimaryButton
               title="Add to Today's Meal Plan"
@@ -319,7 +308,6 @@ export default function MobileRecipeDetailModal({
             />
           </View>
 
-          {/* In-Modal Slot Picker Overlay (Keeps Detail Modal & Cooking Progress Intact) */}
           {slotSheetOpen ? (
             <View style={s.overlayBackdrop}>
               <TouchableOpacity

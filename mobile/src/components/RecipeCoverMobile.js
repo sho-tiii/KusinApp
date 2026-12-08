@@ -1,6 +1,27 @@
 import React, { useEffect, useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 
+const LOCAL_RECIPE_IMAGES = {
+  "starter-chicken-tinola": require("../../assets/recipes/starter-chicken-tinola.jpg"),
+  "starter-ginisang-monggo": require("../../assets/recipes/starter-ginisang-monggo.jpg"),
+  "starter-sinigang-na-bangus": require("../../assets/recipes/starter-sinigang-na-bangus.jpg"),
+  "starter-pinakbet-ilocano": require("../../assets/recipes/starter-pinakbet-ilocano.jpg"),
+  "starter-tortang-talong": require("../../assets/recipes/starter-tortang-talong.jpg"),
+  "starter-chicken-adobo-gata": require("../../assets/recipes/starter-chicken-adobo-gata.jpg"),
+  "starter-arroz-caldo": require("../../assets/recipes/starter-arroz-caldo.jpg"),
+  "starter-inihaw-na-tilapia": require("../../assets/recipes/starter-inihaw-na-tilapia.jpg"),
+  "starter-lumpiang-sariwa": require("../../assets/recipes/starter-lumpiang-sariwa.jpg"),
+  "starter-ginisang-sayote-tofu": require("../../assets/recipes/starter-ginisang-sayote-tofu.jpg"),
+  "starter-beef-nilaga": require("../../assets/recipes/starter-beef-nilaga.jpg"),
+  "starter-bicol-express-light": require("../../assets/recipes/starter-bicol-express-light.jpg"),
+  "starter-daing-na-bangus": require("../../assets/recipes/starter-daing-na-bangus.jpg"),
+  "starter-laing-sa-gata": require("../../assets/recipes/starter-laing-sa-gata.jpg"),
+  "starter-ensaladang-talong": require("../../assets/recipes/starter-ensaladang-talong.jpg"),
+  "starter-oatmeal-champorado": require("../../assets/recipes/starter-oatmeal-champorado.jpg"),
+  "starter-kinilaw-mindanao": require("../../assets/recipes/starter-kinilaw-mindanao.jpg"),
+  "starter-chicken-pastil": require("../../assets/recipes/starter-chicken-pastil.jpg"),
+};
+
 const METHOD_BG = {
   "Sabaw / Soup": "#B45309",
   "Gisa / Sauté": "#047857",
@@ -11,10 +32,10 @@ const METHOD_BG = {
   "Kinilaw / Fresh": "#0E7490",
 };
 
-/**
- * Progressive mobile recipe cover image with automatic fallback to original URL
- * and warm regional cover when offline or missing an image URL.
- */
+function isRemoteHttpUrl(url) {
+  return /^https?:\/\//i.test(String(url || "").trim());
+}
+
 export default function RecipeCoverMobile({
   recipe,
   height = 152,
@@ -22,33 +43,61 @@ export default function RecipeCoverMobile({
   showBadges = false,
   children,
 }) {
-  const primary = recipe?.imageUrl || "";
-  const fallback = recipe?.imageFallbackUrl || "";
+  const localAsset = recipe?.id ? LOCAL_RECIPE_IMAGES[recipe.id] : null;
+  const rawPrimary = String(recipe?.imageUrl || "").trim();
+  const isCustomRemote =
+    isRemoteHttpUrl(rawPrimary) && !rawPrimary.includes("upload.wikimedia.org");
+  const primaryRemote = isRemoteHttpUrl(rawPrimary) ? rawPrimary : "";
+  const fallbackRemote = isRemoteHttpUrl(recipe?.imageFallbackUrl)
+    ? String(recipe.imageFallbackUrl).trim()
+    : "";
 
-  const [uri, setUri] = useState(primary || fallback || "");
-  const [failed, setFailed] = useState(!primary && !fallback);
+  const [uri, setUri] = useState(
+    isCustomRemote ? rawPrimary : localAsset ? "" : primaryRemote || fallbackRemote
+  );
+  const [useLocal, setUseLocal] = useState(!isCustomRemote && Boolean(localAsset));
+  const [failed, setFailed] = useState(!localAsset && !primaryRemote && !fallbackRemote);
 
   useEffect(() => {
-    const next = primary || fallback || "";
+    if (isCustomRemote) {
+      setUri(rawPrimary);
+      setUseLocal(false);
+      setFailed(false);
+      return;
+    }
+    if (localAsset) {
+      setUri("");
+      setUseLocal(true);
+      setFailed(false);
+      return;
+    }
+    const next = primaryRemote || fallbackRemote;
     setUri(next);
+    setUseLocal(false);
     setFailed(!next);
-  }, [primary, fallback]);
+  }, [isCustomRemote, rawPrimary, localAsset, primaryRemote, fallbackRemote]);
 
   const handleError = () => {
-    if (fallback && uri !== fallback) {
-      setUri(fallback);
+    if (localAsset && !useLocal) {
+      setUseLocal(true);
+      setFailed(false);
+      return;
+    }
+    if (fallbackRemote && uri !== fallbackRemote) {
+      setUri(fallbackRemote);
       return;
     }
     setFailed(true);
   };
 
   const bg = METHOD_BG[recipe?.cookingMethod] || "#B45309";
+  const imageSource = useLocal && localAsset ? localAsset : !failed && uri ? { uri } : null;
 
   return (
     <View style={[styles.wrap, { height, borderRadius, backgroundColor: bg }]}>
-      {!failed && uri ? (
+      {imageSource ? (
         <Image
-          source={{ uri }}
+          source={imageSource}
           style={StyleSheet.absoluteFillObject}
           resizeMode="cover"
           onError={handleError}
@@ -62,7 +111,7 @@ export default function RecipeCoverMobile({
         </View>
       )}
 
-      <View style={styles.scrim} />
+      {showBadges ? <View style={styles.scrim} /> : null}
 
       {showBadges && (
         <View style={styles.badgeRow}>

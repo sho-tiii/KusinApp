@@ -1,10 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-/**
- * Accessible custom dropdown styled with the KusinApp warm kitchen palette.
- * Keyboard: Enter/Space/ArrowDown opens, ArrowUp/ArrowDown moves,
- * Enter selects, Escape/Tab closes, Home/End jump.
- */
 export default function Select({
   id,
   value,

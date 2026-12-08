@@ -9,11 +9,6 @@ const SHORT_DIFFICULTY = {
   advanced: "Hard",
 };
 
-/**
- * Saved Recipes & Custom Collections.
- * Unsaving acts immediately with non-blocking toast Undo (handled by App);
- * destructive confirmation is reserved for deleting custom collections.
- */
 export default function SavedRecipes({
   currentUser,
   recipes = [],
@@ -159,7 +154,6 @@ export default function SavedRecipes({
         </p>
       </div>
 
-      {/* Collection Pills + "+ New Collection" */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-7">
         <div
           className="flex flex-wrap items-center gap-2"
@@ -241,7 +235,6 @@ export default function SavedRecipes({
         </button>
       </div>
 
-      {/* Saved Recipes Grid */}
       {filteredSaved.length === 0 ? (
         <div className="bg-white border border-[#EAE4D8] rounded-[20px] p-10 sm:p-12 text-center">
           <h2 className="text-lg font-display font-bold text-[#1C1917]">
@@ -353,7 +346,6 @@ export default function SavedRecipes({
         </div>
       )}
 
-      {/* New Collection Modal */}
       {newColModalOpen && (
         <div
           className="fixed inset-0 z-[9995] flex items-center justify-center p-4 bg-[#1C1917]/50 backdrop-blur-sm animate-fade-in"

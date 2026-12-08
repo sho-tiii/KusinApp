@@ -3,9 +3,6 @@ import { loginUser, loginWithGoogle } from "../../services/authService";
 import PasswordInput from "../common/PasswordInput";
 import ForgotPassword from "./ForgotPassword";
 
-/**
- * User Authentication Screen (Login.jsx)
- */
 export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigateToForgot }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

@@ -1,27 +1,25 @@
 import { Platform } from "react-native";
 
 export const colors = {
-  // Warm Filipino Kitchen Palette (synced 1:1 with Web WCAG AA/AAA tokens)
   canvas: "#FAF7F2",
   surface: "#FFFFFF",
   surfaceTint: "#FDF8EE",
   surfacePill: "#F5EFE3",
 
   primary: "#F59E0B",
-  primaryDark: "#B45309", // >= 4.5:1 AA on white/cream
-  primaryInk: "#1C1917", // 9.6:1 AAA on #F59E0B
+  primaryDark: "#B45309",
+  primaryInk: "#1C1917",
   primarySoft: "#FEF3C7",
   primaryGlow: "#FDE68A",
 
   ink: "#1C1917",
-  inkMuted: "#57534E", // >= 6.4:1 AA on white/cream
+  inkMuted: "#57534E",
   inkSubtle: "#57534E",
 
   border: "#EAE4D8",
   borderStrong: "#D6CEC0",
   field: "#FAF7F2",
 
-  // Warm sand aliases preserving backwards compatibility for legacy screens
   lavender: "#F5EFE3",
   lavenderStrong: "#D6CEC0",
 

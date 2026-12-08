@@ -52,7 +52,6 @@ export default function SignupScreen({ initial, onBack, onLogin, onNext }) {
   const [password, setPassword] = useState(initial?.password || "");
   const [confirm, setConfirm] = useState(initial?.password || "");
 
-  // Single unified Terms & Conditions and Privacy Policy modal state
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [termsModal, setTermsModal] = useState(false);
 
@@ -67,7 +66,6 @@ export default function SignupScreen({ initial, onBack, onLogin, onNext }) {
       setAgreedTerms(false);
       return;
     }
-    // Directly open unified modal to review & agree
     setTermsModal(true);
   };
 
@@ -187,7 +185,6 @@ export default function SignupScreen({ initial, onBack, onLogin, onNext }) {
               error={confirm.length > 0 && confirm !== password}
             />
 
-            {/* Mandatory Unified Terms & Privacy Checkbox */}
             <View style={styles.termsRow}>
               <TouchableOpacity
                 activeOpacity={0.8}
@@ -260,7 +257,6 @@ export default function SignupScreen({ initial, onBack, onLogin, onNext }) {
         onChange={setGender}
       />
 
-      {/* Single Unified Terms & Conditions + Privacy Policy Modal */}
       <ConfirmationModal
         visible={termsModal}
         onClose={() => setTermsModal(false)}

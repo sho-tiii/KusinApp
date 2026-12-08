@@ -1,8 +1,5 @@
 import { useState } from "react";
 
-/**
- * Password input with accessible show/hide toggle matching the KusinApp warm kitchen palette.
- */
 export default function PasswordInput({
   id,
   value,

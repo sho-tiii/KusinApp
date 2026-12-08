@@ -46,12 +46,6 @@ const SHOWCASE_SLOTS = [
   },
 ];
 
-/**
- * Stageshow-crafted interactive dual-phone product preview showing real KusinApp Mobile UI:
- * - Front phone: Mobile Home Dashboard (calories, budget, live dish preview & How To Cook CTA)
- * - Back phone: Mobile Recipe Detail (scaled 4-pax checklist & Add to Meal Plan CTA)
- * Zero login forms, zero clipped text, and clean reduced-motion behavior.
- */
 export default function MobileShowcaseStage({ recipes = [] }) {
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -71,20 +65,16 @@ export default function MobileShowcaseStage({ recipes = [] }) {
 
   return (
     <div className="relative flex flex-col items-center justify-center py-2">
-      {/* Subtle warm radial backdrop */}
       <div
         aria-hidden="true"
         className="absolute w-72 h-72 rounded-full bg-[#F59E0B]/15 blur-3xl pointer-events-none"
       />
 
-      {/* Interactive Dual-Phone Stage */}
       <div className="relative w-full max-w-[448px] py-2 flex items-center justify-center sm:gap-3.5">
-        {/* Front Primary Phone — Real Mobile Home Dashboard (decorative visual preview) */}
         <div
           aria-hidden="true"
           className="relative z-10 sm:-translate-y-2 w-[218px] h-[346px] sm:h-[358px] rounded-[30px] bg-[#FAF7F2] border-[5px] border-[#1C1917] shadow-modal overflow-hidden flex flex-col justify-between text-left shrink-0"
         >
-          {/* Status bar & header */}
           <div className="px-3.5 pt-2.5 pb-2 bg-white border-b border-[#EAE4D8]">
             <div className="flex items-center justify-between text-[9px] font-bold text-[#1C1917] mb-1.5">
               <span>9:41</span>
@@ -104,55 +94,53 @@ export default function MobileShowcaseStage({ recipes = [] }) {
             </div>
           </div>
 
-          {/* Body: Calorie / Budget summary + Live Filipino Dish Card */}
-          <div className="flex-1 p-3 space-y-2.5 overflow-hidden">
-            {/* Compact Calorie & Budget tracker (hairline flat strip) */}
-            <div className="py-2 border-b border-[#EAE4D8]">
+          <div className="flex-1 px-3 py-2 space-y-2 overflow-hidden">
+            <div className="py-1.5 border-b border-[#EAE4D8]">
               <div className="flex items-center justify-between text-[9.5px]">
                 <span className="font-semibold text-[#57534E]">Daily target</span>
                 <span className="font-bold text-[#1C1917] tabular-nums">1,240 / 1,850 kcal</span>
               </div>
-              <div className="mt-1.5 h-1.5 rounded-full bg-[#F5EFE3] overflow-hidden">
+              <div className="mt-1 h-1.5 rounded-full bg-[#F5EFE3] overflow-hidden">
                 <div className="h-full w-[67%] rounded-full bg-[#F59E0B]" />
               </div>
-              <div className="mt-1.5 flex items-center justify-between text-[9px] text-[#57534E] tabular-nums">
+              <div className="mt-1 flex items-center justify-between text-[9px] text-[#57534E] tabular-nums">
                 <span>Budget: ₱195 / ₱350</span>
                 <span className="font-semibold text-emerald-700">On track</span>
               </div>
             </div>
 
-            {/* Active Dish Preview (clean photo + 2-line meta matching distilled Mobile UI) */}
             <div key={current.id} className="motion-panel">
               <RecipeCover
                 recipe={recipe}
-                className="h-[108px]"
+                className="h-[92px]"
                 roundedClass="rounded-xl"
                 scrim="none"
               />
-              <div className="pt-2">
+              <div className="pt-1.5">
                 <div className="text-[11px] font-display font-bold text-[#1C1917] line-clamp-1">
                   {recipe?.title || current.label}
                 </div>
                 <div className="mt-0.5 text-[9.5px] text-[#57534E] tabular-nums">
                   {totalMins} mins · {current.kcal} kcal · ₱{current.costPerPax}/pax
                 </div>
-                <div className="mt-1 text-[9px] font-semibold text-emerald-700">
+                <div className="mt-0.5 text-[9px] font-semibold text-emerald-700">
                   {current.mealSlot}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Authentic Bottom Tab Bar */}
-          <div className="px-3 py-2 bg-white border-t border-[#EAE4D8] grid grid-cols-4 text-center text-[8.5px] font-semibold">
+          <div className="px-2.5 py-2 bg-white border-t border-[#EAE4D8] grid grid-cols-5 items-center text-center text-[8px] font-semibold">
             <span className="text-[#B45309] font-bold">Home</span>
-            <span className="text-[#57534E]">Recipes</span>
             <span className="text-[#57534E]">Saved</span>
+            <span className="mx-auto w-5 h-5 rounded-full bg-[#F59E0B] text-[#1C1917] text-[11px] font-bold grid place-items-center leading-none">
+              +
+            </span>
+            <span className="text-[#57534E]">Recipes</span>
             <span className="text-[#57534E]">Profile</span>
           </div>
         </div>
 
-        {/* Companion Secondary Phone — Real Mobile Recipe Detail & Ingredient Checklist */}
         <div
           aria-hidden="true"
           className="hidden sm:flex sm:translate-y-4 w-[204px] h-[330px] rounded-[28px] bg-[#FAF7F2] border-[5px] border-[#1C1917] shadow-card overflow-hidden flex-col justify-between p-3 text-left shrink-0"
@@ -216,7 +204,6 @@ export default function MobileShowcaseStage({ recipes = [] }) {
         </div>
       </div>
 
-      {/* Interactive Dish Preview Switcher */}
       <div
         className="mt-6 inline-flex items-center gap-1.5 p-1 rounded-full bg-white border border-[#EAE4D8] shadow-sm"
         role="tablist"

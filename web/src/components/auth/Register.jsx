@@ -31,10 +31,6 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || "").trim());
 }
 
-/**
- * User Registration Screen (Register.jsx)
- * Uses an inline expandable Terms & Privacy review panel (eliminating nested modal Escape conflicts).
- */
 export default function Register({ onRegisterSuccess, onNavigateToLogin }) {
   const [displayName, setDisplayName] = useState("");
   const [gender, setGender] = useState("");
@@ -243,7 +239,6 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }) {
           />
         </div>
 
-        {/* Accessible native checkbox + inline Terms & Privacy disclosure (no modal-on-modal) */}
         <div className="rounded-xl border border-[#EAE4D8] bg-[#FAF7F2]/70 p-3 mt-0.5">
           <div className="flex items-start gap-2.5">
             <input

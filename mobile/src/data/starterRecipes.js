@@ -55,7 +55,7 @@ export const COMORBIDITY_OPTIONS = [
 export const STARTER_RECIPES = [
   {
     id: "starter-chicken-tinola",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/97/Tinolang_Manok_IMG_4152.jpg/960px-Tinolang_Manok_IMG_4152.jpg",
+    imageUrl: "/assets/recipes/starter-chicken-tinola.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/9/97/Tinolang_Manok_IMG_4152.jpg",
     imageCredit: "Photo: Joy D. Ganaden / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Chicken Tinola sa Luya at Malunggay",
@@ -95,7 +95,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-ginisang-monggo",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Ginisang_munggo_with_fried_bangus.jpg/960px-Ginisang_munggo_with_fried_bangus.jpg",
+    imageUrl: "/assets/recipes/starter-ginisang-monggo.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/c/c4/Ginisang_munggo_with_fried_bangus.jpg",
     imageCredit: "Photo: Pandakekok9 / Wikimedia Commons (CC0 Public Domain)",
     title: "Ginisang Monggo with Tinapa & Ampalaya",
@@ -134,7 +134,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-sinigang-na-bangus",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Sinigang_na_Bangus_sa_Biyabas_02.jpg/960px-Sinigang_na_Bangus_sa_Biyabas_02.jpg",
+    imageUrl: "/assets/recipes/starter-sinigang-na-bangus.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/1/14/Sinigang_na_Bangus_sa_Biyabas_02.jpg",
     imageCredit: "Photo: FBenjr123 / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Sinigang na Bangus sa Sampalok",
@@ -174,7 +174,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-pinakbet-ilocano",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cf/Pinakbet_ni_Lakay_Jesse.jpg/960px-Pinakbet_ni_Lakay_Jesse.jpg",
+    imageUrl: "/assets/recipes/starter-pinakbet-ilocano.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/c/cf/Pinakbet_ni_Lakay_Jesse.jpg",
     imageCredit: "Photo: Jesse Alegre / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Pinakbet Ilocano sa Kamatis",
@@ -214,7 +214,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-tortang-talong",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/EGGPLANT_TORTA.jpg/960px-EGGPLANT_TORTA.jpg",
+    imageUrl: "/assets/recipes/starter-tortang-talong.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1e/EGGPLANT_TORTA.jpg",
     imageCredit: "Photo: whologwhy / Wikimedia Commons (CC BY 2.0)",
     title: "Tortang Talong (Grilled Eggplant Omelette)",
@@ -251,7 +251,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-chicken-adobo-gata",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/f/fb/Chicken_Adobo_In_Coconut_Milk_%28adobong_Manok_Sa_Gata%29.jpg",
+    imageUrl: "/assets/recipes/starter-chicken-adobo-gata.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/f/fb/Chicken_Adobo_In_Coconut_Milk_%28adobong_Manok_Sa_Gata%29.jpg",
     imageCredit: "Photo: Foodista / Wikimedia Commons (CC BY 2.0)",
     title: "Chicken Adobo sa Gata",
@@ -291,7 +291,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-arroz-caldo",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b5/Arroz_Caldo.jpg/960px-Arroz_Caldo.jpg",
+    imageUrl: "/assets/recipes/starter-arroz-caldo.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/b/b5/Arroz_Caldo.jpg",
     imageCredit: "Photo: Wikimedia Commons (CC BY 3.0)",
     title: "Ginger Chicken Arroz Caldo",
@@ -331,7 +331,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-inihaw-na-tilapia",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Grilled_Tilapia_-_Winneba.jpg/960px-Grilled_Tilapia_-_Winneba.jpg",
+    imageUrl: "/assets/recipes/starter-inihaw-na-tilapia.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/8/8d/Grilled_Tilapia_-_Winneba.jpg",
     imageCredit: "Photo: Noahalorwu / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Stuffed Inihaw na Tilapia with Ensalada",
@@ -369,7 +369,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-lumpiang-sariwa",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/66/Letsugas_%28lettuce%29_lumpiang_sariwa_%28Bohol%29.jpg/960px-Letsugas_%28lettuce%29_lumpiang_sariwa_%28Bohol%29.jpg",
+    imageUrl: "/assets/recipes/starter-lumpiang-sariwa.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/6/66/Letsugas_%28lettuce%29_lumpiang_sariwa_%28Bohol%29.jpg",
     imageCredit: "Photo: whologwhy / Wikimedia Commons (CC BY 2.0)",
     title: "Lumpiang Sariwa (Fresh Vegetable Lumpia)",
@@ -409,7 +409,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-ginisang-sayote-tofu",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/2804Home_cooking_of_ginisang_sayote%2C_repolyo%2C_patatas%2C_leeks_and_kalabasa_11.jpg/960px-2804Home_cooking_of_ginisang_sayote%2C_repolyo%2C_patatas%2C_leeks_and_kalabasa_11.jpg",
+    imageUrl: "/assets/recipes/starter-ginisang-sayote-tofu.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1e/2804Home_cooking_of_ginisang_sayote%2C_repolyo%2C_patatas%2C_leeks_and_kalabasa_11.jpg",
     imageCredit: "Photo: Judgefloro / Wikimedia Commons (CC0 Public Domain)",
     title: "Ginisang Sayote with Crispy Tokwa",
@@ -447,7 +447,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-beef-nilaga",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/4923Nilagang_Baka_Bulake%C3%B1a_12.jpg/960px-4923Nilagang_Baka_Bulake%C3%B1a_12.jpg",
+    imageUrl: "/assets/recipes/starter-beef-nilaga.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/6/6f/4923Nilagang_Baka_Bulake%C3%B1a_12.jpg",
     imageCredit: "Photo: Judgefloro / Wikimedia Commons (CC0 Public Domain)",
     title: "Hearty Beef Nilaga with Pechay & Saba",
@@ -486,7 +486,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-bicol-express-light",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Bicol_Express_2%281%29.jpg/960px-Bicol_Express_2%281%29.jpg",
+    imageUrl: "/assets/recipes/starter-bicol-express-light.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/c/c6/Bicol_Express_2%281%29.jpg",
     imageCredit: "Photo: MarvinBikolano / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Light Chicken & Sitaw Bicol Express",
@@ -525,7 +525,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-daing-na-bangus",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/c/c3/Daing_na_bangus_01.jpg",
+    imageUrl: "/assets/recipes/starter-daing-na-bangus.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/c/c3/Daing_na_bangus_01.jpg",
     imageCredit: "Photo: Joaquin008 / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Pan-Seared Daing na Bangus with Garlic Egg",
@@ -561,7 +561,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-laing-sa-gata",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Laing%2C_Bicolano_dish.jpg/960px-Laing%2C_Bicolano_dish.jpg",
+    imageUrl: "/assets/recipes/starter-laing-sa-gata.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/5/59/Laing%2C_Bicolano_dish.jpg",
     imageCredit: "Photo: Lokalpedia / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Creamy Bicolano Laing sa Gata",
@@ -598,7 +598,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-ensaladang-talong",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/66/03073jfEnsaladang_Talong_Bulacanfvf_08.jpg/960px-03073jfEnsaladang_Talong_Bulacanfvf_08.jpg",
+    imageUrl: "/assets/recipes/starter-ensaladang-talong.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/6/66/03073jfEnsaladang_Talong_Bulacanfvf_08.jpg",
     imageCredit: "Photo: Judgefloro / Wikimedia Commons (CC0 Public Domain)",
     title: "Ensaladang Talong at Mangga",
@@ -634,7 +634,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-oatmeal-champorado",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Champorado_with_tuyo_and_milk_%28up-close%29.jpg/960px-Champorado_with_tuyo_and_milk_%28up-close%29.jpg",
+    imageUrl: "/assets/recipes/starter-oatmeal-champorado.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/9/93/Champorado_with_tuyo_and_milk_%28up-close%29.jpg",
     imageCredit: "Photo: Jean Claudine Panel / Wikimedia Commons (CC0 Public Domain)",
     title: "Tablea Oatmeal Champorado",
@@ -669,7 +669,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-kinilaw-mindanao",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Kinilaw_%28Philippine_Ceviche%29.jpg/960px-Kinilaw_%28Philippine_Ceviche%29.jpg",
+    imageUrl: "/assets/recipes/starter-kinilaw-mindanao.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/7/7f/Kinilaw_%28Philippine_Ceviche%29.jpg",
     imageCredit: "Photo: Obsidian Soul / Wikimedia Commons (CC0 Public Domain)",
     title: "Northern Mindanao Kinilaw na Tanigue",
@@ -708,7 +708,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-chicken-pastil",
-    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7d/Pastil_%28Philippines%29_01.jpg/960px-Pastil_%28Philippines%29_01.jpg",
+    imageUrl: "/assets/recipes/starter-chicken-pastil.jpg",
     imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/7/7d/Pastil_%28Philippines%29_01.jpg",
     imageCredit: "Photo: Obsidian Soul / Wikimedia Commons (CC0 Public Domain)",
     title: "Maguindanao Chicken Pastil (Kagikit)",

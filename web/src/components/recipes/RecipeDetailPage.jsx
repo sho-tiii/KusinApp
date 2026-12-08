@@ -66,11 +66,6 @@ function getCookingTip(recipe) {
   return "Taste and adjust seasoning right before plating with a squeeze of fresh calamansi or cracked black pepper to brighten the dish without adding extra sodium.";
 }
 
-/**
- * Full-page Filipino Recipe Detail view.
- * Distilled kitchen utility: clean unobstructed hero photo, hairline-separated metadata,
- * sticky mobile Ingredients/Steps tabs, collapsible dietary tags, and clean pairings.
- */
 export default function RecipeDetailPage(props) {
   if (!props.recipe) return null;
   return <RecipeDetailPageBody key={props.recipe.id || props.recipe.title} {...props} />;
@@ -112,7 +107,6 @@ function RecipeDetailPageBody({
   const tagCount =
     (recipe.dietaryTags?.length || 0) + (recipe.comorbidityFriendly?.length || 0);
 
-  // Smart complementary Filipino meal pairings (avoid pairing breakfast or merienda snacks with savory main)
   const companionRecipes = useMemo(() => {
     const others = allRecipes.filter((r) => r.id !== recipe.id);
     const isMainSoup = (recipe.cookingMethod || "").includes("Sabaw");
@@ -154,7 +148,6 @@ function RecipeDetailPageBody({
 
   return (
     <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-8 pt-5 pb-16">
-      {/* Top Back link */}
       <button
         type="button"
         onClick={onBack}
@@ -174,10 +167,8 @@ function RecipeDetailPageBody({
         <span>Back to recipes</span>
       </button>
 
-      {/* HERO WHITE CARD (Clean photo, zero nested stat/method boxes) */}
       <section className="bg-white border border-[#EAE4D8] rounded-[20px] p-5 sm:p-7 shadow-sm mb-6">
         <div className="grid grid-cols-1 lg:grid-cols-[430px_1fr] gap-6 sm:gap-7 items-start">
-          {/* Left: Unobstructed Dish Photo */}
           <div>
             <RecipeCover
               recipe={recipe}
@@ -191,7 +182,6 @@ function RecipeDetailPageBody({
             )}
           </div>
 
-          {/* Right: Title, Subtle Context, Description, Hairline Facts, Save CTA */}
           <div className="flex flex-col">
             <h1 className="text-2xl sm:text-[36px] font-display font-bold text-[#1C1917] tracking-tight leading-[1.12]">
               {titlePrefix}
@@ -214,7 +204,6 @@ function RecipeDetailPageBody({
               {recipe.description}
             </p>
 
-            {/* Hairline-Separated 4-Column Kitchen Facts (No Nested Cards) */}
             <dl className="mt-5 pt-5 border-t border-[#EAE4D8] grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div title="Estimated Philippine wet market cost per serving">
                 <dt className="text-xs text-[#57534E]">Market Est.</dt>
@@ -244,7 +233,6 @@ function RecipeDetailPageBody({
               </div>
             </dl>
 
-            {/* Save CTA + Collection Picker */}
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <button
                 type="button"
@@ -298,7 +286,6 @@ function RecipeDetailPageBody({
         </div>
       </section>
 
-      {/* Mobile Sticky 2-Tab Switch: Ingredients | Steps */}
       <div
         role="tablist"
         aria-label="Recipe cooking sections"
@@ -332,9 +319,7 @@ function RecipeDetailPageBody({
         </button>
       </div>
 
-      {/* 2-COLUMN COOKING WORKSPACE: INGREDIENTS | STEP-BY-STEP + SIBLING NANAY TIP */}
       <section className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-6 items-start">
-        {/* Left Column: Ingredients Checklist */}
         <div className={mobileTab === "ingredients" ? "block" : "hidden lg:block"}>
           <div className="bg-white border border-[#EAE4D8] rounded-[20px] p-5 sm:p-6 shadow-sm">
             <div className="flex items-center justify-between gap-2 mb-2">
@@ -402,7 +387,6 @@ function RecipeDetailPageBody({
           </div>
         </div>
 
-        {/* Right Column: Step-by-Step Instructions + Sibling Nanay's Tip Card */}
         <div className={`space-y-5 ${mobileTab === "steps" ? "block" : "hidden lg:block"}`}>
           <div className="bg-white border border-[#EAE4D8] rounded-[20px] p-5 sm:p-7 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#EAE4D8]">
@@ -478,7 +462,6 @@ function RecipeDetailPageBody({
             </ol>
           </div>
 
-          {/* Sibling Nanay's Cooking Tip Card (Never nested inside Steps card) */}
           <div className="rounded-[20px] bg-[#FDF8EE] border border-[#FDE68A] p-5 flex items-start gap-3.5">
             <span
               aria-hidden="true"
@@ -505,7 +488,6 @@ function RecipeDetailPageBody({
         </div>
       </section>
 
-      {/* COLLAPSIBLE NUTRITION & DIETARY SUMMARY (Below cooking content, collapsed by default) */}
       <section className="mt-6 bg-white border border-[#EAE4D8] rounded-[20px] p-5 sm:px-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -568,7 +550,6 @@ function RecipeDetailPageBody({
         )}
       </section>
 
-      {/* COMPLETE YOUR MEAL (Clean 4-Card Companion Grid, Zero Photo Badges) */}
       {companionRecipes.length > 0 && (
         <section className="mt-12 pt-10 border-t border-[#EAE4D8]">
           <h2 className="text-xl sm:text-2xl font-display font-bold text-[#1C1917] tracking-tight">

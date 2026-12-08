@@ -83,10 +83,6 @@ const WIZARD_STEPS = [
   [4, "Review"],
 ];
 
-/**
- * Admin Recipe Management (US-16) with bulk actions, sortable table columns,
- * missing-photo filter, keyboard shortcuts (/ search, N new), and validated 4-step Wizard.
- */
 export default function AdminRecipeManager({
   user,
   profile,
@@ -113,7 +109,6 @@ export default function AdminRecipeManager({
   const [seeding, setSeeding] = useState(false);
   const [togglingId, setTogglingId] = useState("");
 
-  // 4-step Add/Edit Modal state
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -275,7 +270,6 @@ export default function AdminRecipeManager({
     setEditorOpen(true);
   };
 
-  // Keyboard shortcuts: "/" focuses search, "n" opens New Recipe wizard
   useEffect(() => {
     const onKeyDown = (e) => {
       if (editorOpen || previewRecipe || confirmState.isOpen) return;
@@ -604,7 +598,7 @@ export default function AdminRecipeManager({
       setBanner({
         type: "success",
         text: res?.seeded
-          ? `Seeded ${res.count} starter Filipino recipes with verified Wikimedia photography.`
+          ? `Seeded ${res.count} Filipino recipes into the live database.`
           : "Recipe database already contains all starter recipes.",
       });
     } catch (err) {
@@ -732,7 +726,6 @@ export default function AdminRecipeManager({
         </div>
       )}
 
-      {/* Unified Filter Bar */}
       <div className="bg-white border border-[#EAE4D8] rounded-xl p-4 space-y-3 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-[440px]">
@@ -865,7 +858,6 @@ export default function AdminRecipeManager({
         </div>
       </div>
 
-      {/* Bulk Action Bar */}
       {visibleSelectedIds.length > 0 && viewMode === "table" && (
         <div className="bg-[#FDF8EE] border border-[#F59E0B] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-bold text-[#92400E] tabular-nums">
@@ -909,7 +901,6 @@ export default function AdminRecipeManager({
         </div>
       )}
 
-      {/* Table View / Cards View */}
       {loading ? (
         <div className="bg-white border border-[#EAE4D8] rounded-xl p-10 text-center text-xs text-[#57534E]">
           Loading recipes...
@@ -1177,7 +1168,6 @@ export default function AdminRecipeManager({
         </div>
       )}
 
-      {/* 4-STEP ADD / EDIT RECIPE WIZARD MODAL */}
       {editorOpen && (
         <div
           className="fixed inset-0 z-[9990] flex items-center justify-center p-3 sm:p-5 bg-[#1C1917]/55 backdrop-blur-sm animate-fade-in"
@@ -1193,7 +1183,6 @@ export default function AdminRecipeManager({
             aria-labelledby="recipe-wizard-title"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header + Validated 4-Step Stepper */}
             <div className="px-6 pt-5 pb-4 border-b border-[#EAE4D8]">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -1256,7 +1245,6 @@ export default function AdminRecipeManager({
               </div>
             </div>
 
-            {/* Scrollable Step Body */}
             <div className="p-6 overflow-y-auto flex-1 space-y-5">
               {formError && (
                 <div
@@ -1267,7 +1255,6 @@ export default function AdminRecipeManager({
                 </div>
               )}
 
-              {/* STEP 1: BASIC INFO & DETAILS */}
               {wizardStep === 1 && (
                 <div className="space-y-5">
                   <div>
@@ -1490,7 +1477,6 @@ export default function AdminRecipeManager({
                 </div>
               )}
 
-              {/* STEP 2: INGREDIENTS & ALLERGENS */}
               {wizardStep === 2 && (
                 <div className="space-y-5">
                   <div>
@@ -1602,12 +1588,11 @@ export default function AdminRecipeManager({
                 </div>
               )}
 
-              {/* STEP 3: INSTRUCTIONS & PHOTO */}
               {wizardStep === 3 && (
                 <div className="space-y-5">
                   <div>
                     <div className="text-xs font-bold text-[#1C1917] mb-3">
-                      1. Recipe cover photography (Wikimedia Commons / free HTTPS URL)
+                      1. Recipe cover photo
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-4 items-start">
                       <RecipeCover
@@ -1631,7 +1616,7 @@ export default function AdminRecipeManager({
                             onChange={(e) =>
                               updateFormField((p) => ({ ...p, imageUrl: e.target.value }))
                             }
-                            placeholder="https://upload.wikimedia.org/..."
+                            placeholder="https://example.com/recipe-photo.jpg"
                             className="w-full h-10 px-3 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white focus:border-[#F59E0B] text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none"
                           />
                         </div>
@@ -1650,7 +1635,7 @@ export default function AdminRecipeManager({
                             onChange={(e) =>
                               updateFormField((p) => ({ ...p, imageCredit: e.target.value }))
                             }
-                            placeholder="Photo: Author / Wikimedia Commons (CC0)"
+                            placeholder="Photo credit or source (optional)"
                             className="w-full h-10 px-3 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white focus:border-[#F59E0B] text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none"
                           />
                         </div>
@@ -1698,7 +1683,6 @@ export default function AdminRecipeManager({
                 </div>
               )}
 
-              {/* STEP 4: REVIEW & PUBLISH */}
               {wizardStep === 4 && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-4 p-4 rounded-xl bg-[#FAF7F2] border border-[#EAE4D8]">
@@ -1756,7 +1740,6 @@ export default function AdminRecipeManager({
               )}
             </div>
 
-            {/* Modal Footer */}
             <div className="px-6 py-4 border-t border-[#EAE4D8] bg-[#FAF7F2] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-4">
                 <button

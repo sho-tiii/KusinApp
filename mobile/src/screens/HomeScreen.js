@@ -63,14 +63,6 @@ function getBmiDotPercent(bmiValue) {
   return Math.round(((clamped - 15) / 20) * 100);
 }
 
-/**
- * Modular KusinApp Mobile Shell:
- * - Clean 4-tab bottom navigation (Home | Recipes | Saved | Profile).
- * - BMI gauge moved into Profile tab so Home stays focused on cooking & daily meal budget.
- * - Persists dailyBudget & collections in Firebase RTDB.
- * - Preserves per-recipe ingredient/step checkoffs across modal closes & meal plan assignment.
- * - Non-blocking Undo toast bar for unsaved dishes.
- */
 export default function HomeScreen({
   user,
   profile,
@@ -90,11 +82,9 @@ export default function HomeScreen({
   const [collections, setCollections] = useState([]);
   const [dailyBudget, setDailyBudget] = useState(450);
 
-  // Home quick filter state
   const [homeQuery, setHomeQuery] = useState("");
   const [homeChip, setHomeChip] = useState("all");
 
-  // Recipes tab state
   const [recipeMode, setRecipeMode] = useState("all");
   const [recipeViewMode, setRecipeViewMode] = useState("grid");
   const [search, setSearch] = useState("");
@@ -102,13 +92,11 @@ export default function HomeScreen({
   const [styleFilter, setStyleFilter] = useState("all");
   const [pendingSlotKey, setPendingSlotKey] = useState(null);
 
-  // Recipe Detail interactive states preserved per recipeId
   const [selectedRecipe, setSelectedRecipe] = useState(null);
   const [paxByRecipe, setPaxByRecipe] = useState({});
   const [checkedByRecipe, setCheckedByRecipe] = useState({});
   const [stepsByRecipe, setStepsByRecipe] = useState({});
 
-  // Sheets, Modals & Undo Toast
   const [planSheetOpen, setPlanSheetOpen] = useState(false);
   const [budgetModalOpen, setBudgetModalOpen] = useState(false);
   const [logoutModal, setLogoutModal] = useState(false);
@@ -247,7 +235,6 @@ export default function HomeScreen({
     });
   }, [rankedRecipes, recipeMode, mealFilter, styleFilter, search, ob]);
 
-  // Accurate per-serving daily calorie & budget computation
   const plannedSummary = useMemo(() => {
     const entries = Object.values(todayMeals || {}).filter(Boolean);
     const totalKcal = entries.reduce((sum, item) => sum + (Number(item.caloriesPerServing) || 0), 0);
@@ -496,7 +483,6 @@ export default function HomeScreen({
             </Text>
             <Text style={s.profileEmail}>{user?.email || ""}</Text>
 
-            {/* Your BMI & Health Profile Gauge (Moved from Home to Profile for calm UX) */}
             <View style={s.bmiCard}>
               <View style={s.bmiHeader}>
                 <Text style={s.bmiTitle}>Your BMI</Text>
@@ -595,7 +581,6 @@ export default function HomeScreen({
         </ScrollView>
       )}
 
-      {/* Non-Blocking Toast / Undo Bar */}
       {toast ? (
         <View style={s.toastWrap} pointerEvents="box-none">
           <View style={s.toastBar} accessibilityRole="alert">
@@ -616,7 +601,6 @@ export default function HomeScreen({
         </View>
       ) : null}
 
-      {/* Clean 4-Tab Bottom Navigation: Home | Recipes | Saved | Profile */}
       <View style={s.bottomBar} accessibilityRole="tablist">
         <TouchableOpacity
           style={s.tabItem}
@@ -632,22 +616,6 @@ export default function HomeScreen({
             color={activeTab === "home" ? colors.primaryDark : colors.inkMuted}
           />
           <Text style={[s.tabLabel, activeTab === "home" && s.tabLabelActive]}>Home</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={s.tabItem}
-          onPress={() => setActiveTab("recipes")}
-          activeOpacity={0.75}
-          accessibilityRole="tab"
-          accessibilityLabel="Recipes tab"
-          accessibilityState={{ selected: activeTab === "recipes" }}
-        >
-          <Icon
-            name="book"
-            size={21}
-            color={activeTab === "recipes" ? colors.primaryDark : colors.inkMuted}
-          />
-          <Text style={[s.tabLabel, activeTab === "recipes" && s.tabLabelActive]}>Recipes</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -668,6 +636,34 @@ export default function HomeScreen({
           </Text>
         </TouchableOpacity>
 
+        <View style={s.fabSlot}>
+          <TouchableOpacity
+            style={s.fabBtn}
+            onPress={() => setPlanSheetOpen(true)}
+            activeOpacity={0.9}
+            accessibilityRole="button"
+            accessibilityLabel="Open today's meal plan"
+          >
+            <Icon name="plus" size={26} color={colors.primaryInk} />
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity
+          style={s.tabItem}
+          onPress={() => setActiveTab("recipes")}
+          activeOpacity={0.75}
+          accessibilityRole="tab"
+          accessibilityLabel="Recipes tab"
+          accessibilityState={{ selected: activeTab === "recipes" }}
+        >
+          <Icon
+            name="book"
+            size={21}
+            color={activeTab === "recipes" ? colors.primaryDark : colors.inkMuted}
+          />
+          <Text style={[s.tabLabel, activeTab === "recipes" && s.tabLabelActive]}>Recipes</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity
           style={s.tabItem}
           onPress={() => setActiveTab("profile")}
@@ -685,7 +681,6 @@ export default function HomeScreen({
         </TouchableOpacity>
       </View>
 
-      {/* Full-Screen Recipe Detail Modal (Retains Cooking Progress & Hosts In-Modal Slot Picker) */}
       <MobileRecipeDetailModal
         recipe={selectedRecipe}
         detailPax={activeDetailPax}
@@ -701,7 +696,6 @@ export default function HomeScreen({
         onAssignMealSlot={handleAssignSlot}
       />
 
-      {/* Today's Meal Plan Sheet */}
       <Modal
         visible={planSheetOpen}
         transparent
@@ -766,7 +760,6 @@ export default function HomeScreen({
         </View>
       </Modal>
 
-      {/* Daily Budget Target Picker Modal (Persisted in Firebase RTDB) */}
       <Modal
         visible={budgetModalOpen}
         transparent
@@ -973,7 +966,7 @@ const s = StyleSheet.create({
     position: "absolute",
     left: 16,
     right: 16,
-    bottom: Platform.OS === "ios" ? 90 : 80,
+    bottom: Platform.OS === "ios" ? 98 : 88,
     alignItems: "center",
   },
   toastBar: {
@@ -1015,6 +1008,19 @@ const s = StyleSheet.create({
   tabItem: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", gap: 3 },
   tabLabel: { fontSize: 11.5, fontWeight: "700", color: colors.inkMuted },
   tabLabelActive: { color: colors.primaryDark },
+  fabSlot: { flex: 1, alignItems: "center", justifyContent: "center" },
+  fabBtn: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: -28,
+    borderWidth: 4,
+    borderColor: colors.canvas,
+    ...shadow.button,
+  },
 
   sheetBackdrop: {
     flex: 1,

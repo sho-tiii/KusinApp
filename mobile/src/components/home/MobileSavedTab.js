@@ -14,9 +14,6 @@ import { colors, shadow } from "../../theme";
 import { Icon, ScalePress } from "../ui";
 import RecipeCoverMobile from "../RecipeCoverMobile";
 
-/**
- * Virtualized Saved Recipes Tab with two-way Web/Mobile Collection creation & assignment.
- */
 export default function MobileSavedTab({
   savedRecipesList,
   savedRecipesMap,
@@ -215,7 +212,6 @@ export default function MobileSavedTab({
         showsVerticalScrollIndicator={false}
       />
 
-      {/* New Collection Modal */}
       <Modal
         visible={createOpen}
         transparent
@@ -267,7 +263,6 @@ export default function MobileSavedTab({
         </View>
       </Modal>
 
-      {/* Assign Recipe to Collection Sheet */}
       <Modal
         visible={Boolean(assigningRecipe)}
         transparent

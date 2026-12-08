@@ -18,9 +18,6 @@ import { sendWelcomeEmail } from "./emailService";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 
-/**
- * Maps Firebase Auth error codes to user-friendly descriptive messages.
- */
 function formatAuthError(error, defaultMessage) {
   const code = error?.code || "";
   switch (code) {
@@ -49,9 +46,6 @@ export function isValidEmail(email) {
   return EMAIL_REGEX.test((email || "").trim());
 }
 
-/**
- * Password rules shared by the signup checklist (mirrors mobile app).
- */
 export function getPasswordChecks(password = "") {
   return {
     length: password.length >= MIN_PASSWORD_LENGTH,
@@ -62,9 +56,6 @@ export function getPasswordChecks(password = "") {
   };
 }
 
-/**
- * Calculates Body Mass Index (BMI) and determines BMI category per WHO standards.
- */
 export function calculateBMI(heightCm, weightKg) {
   const height = parseFloat(heightCm);
   const weight = parseFloat(weightKg);
@@ -90,9 +81,6 @@ export function calculateBMI(heightCm, weightKg) {
   return { bmi, category };
 }
 
-/**
- * Calculates estimated Basal Metabolic Rate (BMR) using the Mifflin-St Jeor equation.
- */
 export function calculateBMR(weightKg, heightCm, age, gender = "male") {
   const w = parseFloat(weightKg);
   const h = parseFloat(heightCm);
@@ -105,9 +93,6 @@ export function calculateBMR(weightKg, heightCm, age, gender = "male") {
   return Math.round(base + 5);
 }
 
-/**
- * US-01: User Registration (with Email Verification Link)
- */
 export async function registerUser(email, password, displayName, gender = "", role = "user") {
   const trimmedName = typeof displayName === "string" ? displayName.trim() : "";
   const trimmedEmail = typeof email === "string" ? email.trim() : "";
@@ -191,9 +176,6 @@ export async function resendVerificationLink(userParam) {
   }
 }
 
-/**
- * US-03: Save Unified Health, Household, Cooking Preferences, Allergies & Comorbidities Onboarding
- */
 const HOUSEHOLD_TO_PERSONA = {
   just_me: { userPersona: "solo_eater", householdSize: 1 },
   for_two: { userPersona: "household_provider", householdSize: 2 },
@@ -324,9 +306,6 @@ export async function skipUserOnboarding(uid) {
   });
 }
 
-/**
- * Helper to fetch a user profile from `/users/{uid}`
- */
 export async function getUserProfile(uid) {
   if (!uid) return null;
   const userRef = ref(db, `users/${uid}`);
@@ -334,9 +313,6 @@ export async function getUserProfile(uid) {
   return snapshot.exists() ? snapshot.val() : null;
 }
 
-/**
- * US-02: User Authentication (Login)
- */
 export async function loginUser(email, password, remember = true) {
   const trimmedEmail = typeof email === "string" ? email.trim() : "";
 
@@ -372,9 +348,6 @@ export async function loginUser(email, password, remember = true) {
   }
 }
 
-/**
- * US-02: User Authentication (Logout)
- */
 export async function logoutUser() {
   try {
     await signOut(auth);
@@ -386,9 +359,6 @@ export async function logoutUser() {
   }
 }
 
-/**
- * User Authentication (Google Sign-In)
- */
 export async function loginWithGoogle({ gender = "", agreedToTerms = true } = {}) {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
@@ -432,9 +402,6 @@ export async function loginWithGoogle({ gender = "", agreedToTerms = true } = {}
   }
 }
 
-/**
- * Sends a standard Password Reset Link to the user's email address via Firebase Auth.
- */
 export async function sendPasswordResetLink(email) {
   const trimmedEmail = typeof email === "string" ? email.trim() : "";
   if (!trimmedEmail) {
@@ -455,7 +422,6 @@ export async function sendPasswordResetLink(email) {
   }
 }
 
-// Keep legacy exports mapped to email link for backwards compatibility
 export const requestPasswordResetOtp = sendPasswordResetLink;
 export function verifyPasswordResetOtp() {
   return { valid: true };

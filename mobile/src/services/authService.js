@@ -40,9 +40,6 @@ export function isValidEmail(email) {
   return EMAIL_REGEX.test((email || "").trim());
 }
 
-/**
- * Password rules shared by the signup checklist (mirrors the web app).
- */
 export function getPasswordChecks(password = "") {
   return {
     length: password.length >= MIN_PASSWORD_LENGTH,
@@ -53,9 +50,6 @@ export function getPasswordChecks(password = "") {
   };
 }
 
-/**
- * Calculates Body Mass Index (BMI)
- */
 export function calculateBMI(heightCm, weightKg) {
   const height = parseFloat(heightCm);
   const weight = parseFloat(weightKg);
@@ -74,9 +68,6 @@ export function calculateBMI(heightCm, weightKg) {
   return { bmi, category };
 }
 
-/**
- * Calculates estimated Basal Metabolic Rate (BMR) using the Mifflin-St Jeor equation.
- */
 export function calculateBMR(weightKg, heightCm, age, gender = "male") {
   const w = parseFloat(weightKg);
   const h = parseFloat(heightCm);
@@ -88,10 +79,6 @@ export function calculateBMR(weightKg, heightCm, age, gender = "male") {
   return Math.round(base + 5);
 }
 
-/* ------------------------------------------------------------------ */
-/* Email Verification Link & Password Reset Link                       */
-/* ------------------------------------------------------------------ */
-
 export async function sendVerificationEmailLink(userParam) {
   const targetUser = userParam || auth.currentUser;
   if (!targetUser) {
@@ -101,7 +88,6 @@ export async function sendVerificationEmailLink(userParam) {
     await sendEmailVerification(targetUser);
     return true;
   } catch (err) {
-    // Handle rate limit gracefully
     if (err?.code === "auth/too-many-requests") {
       return true;
     }
@@ -122,7 +108,6 @@ export async function sendMobilePasswordResetLink(email) {
   }
 }
 
-// Keep legacy exports as no-op helpers in case referenced
 export function requestSignupVerificationCode() {
   return "LINK";
 }
@@ -130,10 +115,6 @@ export function requestSignupVerificationCode() {
 export function verifySignupCode() {
   return true;
 }
-
-/* ------------------------------------------------------------------ */
-/* Account                                                             */
-/* ------------------------------------------------------------------ */
 
 export async function registerMobileUser(email, password, displayName, gender) {
   const trimmedName = typeof displayName === "string" ? displayName.trim() : "";
@@ -200,10 +181,6 @@ export async function loginMobileUser(email, password) {
   }
 }
 
-/**
- * Signs in or creates a Google-linked account on mobile (works inside Expo Go)
- * and ensures `/users/{uid}` is synced with the web schema.
- */
 export async function signInOrRegisterWithGoogleMobile(email, password, displayName) {
   const trimmedEmail = (email || "").trim();
   if (!EMAIL_REGEX.test(trimmedEmail)) {
@@ -306,10 +283,6 @@ export async function getMobileUserProfile(uid) {
   return snapshot.exists() ? snapshot.val() : null;
 }
 
-/* ------------------------------------------------------------------ */
-/* Onboarding                                                          */
-/* ------------------------------------------------------------------ */
-
 const HOUSEHOLD_TO_PERSONA = {
   just_me: { userPersona: "solo_eater", householdSize: 1 },
   for_two: { userPersona: "household_provider", householdSize: 2 },
@@ -391,7 +364,6 @@ export async function saveMobileOnboarding(uid, data) {
   };
 
   try {
-    // Ensure Firebase Auth token is loaded & valid before writing to RTDB
     if (currentUser?.getIdToken) {
       await currentUser.getIdToken();
     }

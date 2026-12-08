@@ -92,7 +92,7 @@ export default function GoogleSignInButton({
               />
               <Text style={styles.sheetTitle}>Sign in with Google</Text>
               <Text style={styles.sheetSub}>
-                Enter your Google email and password to sync in Expo Go
+                Enter your Google email and password to sign in
               </Text>
             </View>
 

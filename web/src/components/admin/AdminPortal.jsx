@@ -168,10 +168,6 @@ function KpiIcon({ type }) {
   );
 }
 
-/**
- * Admin & Super Admin Portal with strict RBAC gating, distinct KPI icons,
- * and direct draft & missing-photo review routing.
- */
 export default function AdminPortal({
   user,
   profile,
@@ -236,7 +232,6 @@ export default function AdminPortal({
   const regionBreakdown = useMemo(() => computeExactRegionBreakdown(recipes), [recipes]);
   const recentLogs = useMemo(() => logs.slice(0, 5), [logs]);
 
-  // Strict RBAC: Activity Logs is strictly Super Admin only
   const navItems = useMemo(() => {
     const items = [
       { id: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -329,7 +324,6 @@ export default function AdminPortal({
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#1C1917] flex">
-      {/* Desktop Left Sidebar */}
       <aside
         className={`hidden md:flex flex-col bg-white border-r border-[#EAE4D8] sticky top-0 h-screen transition-[width] duration-200 shrink-0 ${
           sidebarCollapsed ? "w-[68px]" : "w-[232px]"
@@ -409,7 +403,6 @@ export default function AdminPortal({
         </div>
       </aside>
 
-      {/* Mobile Sidebar Drawer */}
       {mobileNavOpen && (
         <div
           className="fixed inset-0 z-50 md:hidden bg-[#1C1917]/45"
@@ -477,7 +470,6 @@ export default function AdminPortal({
         </div>
       )}
 
-      {/* Right Workspace Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="sticky top-0 z-30 h-[64px] bg-white border-b border-[#EAE4D8] px-4 sm:px-7 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -497,7 +489,6 @@ export default function AdminPortal({
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* Draft Notification Bell -> routes directly to Recipe Management filtered to drafts */}
             <button
               type="button"
               onClick={() =>
@@ -532,7 +523,6 @@ export default function AdminPortal({
               )}
             </button>
 
-            {/* Admin Profile Cluster */}
             <button
               type="button"
               onClick={() => selectSection("profile")}
@@ -569,7 +559,6 @@ export default function AdminPortal({
                 </p>
               </div>
 
-              {/* 4-Column KPI Row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {kpiCards.map((card) => (
                   <div
@@ -599,7 +588,6 @@ export default function AdminPortal({
                 ))}
               </div>
 
-              {/* 2-Column Middle Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <div className="bg-white border border-[#EAE4D8] rounded-xl p-5 shadow-sm">
                   <h2 className="text-sm font-display font-bold text-[#1C1917]">
@@ -669,7 +657,7 @@ export default function AdminPortal({
                                 {kpis.missingPhoto === 1 ? "recipe" : "recipes"} missing cover photo
                               </div>
                               <div className="text-xs text-[#57534E]">
-                                Add a Wikimedia or custom URL in Recipe Management
+                                Add a cover image URL in Recipe Management
                               </div>
                             </div>
                           </div>
@@ -686,7 +674,6 @@ export default function AdminPortal({
                   )}
                 </div>
 
-                {/* Recipes by Region */}
                 <div className="bg-white border border-[#EAE4D8] rounded-xl p-5 shadow-sm">
                   <div className="flex items-start justify-between gap-2 mb-4">
                     <div>
@@ -729,7 +716,6 @@ export default function AdminPortal({
                 </div>
               </div>
 
-              {/* Recent Activity (Strictly Super Admin only) */}
               {isSuperAdmin && (
                 <div className="bg-white border border-[#EAE4D8] rounded-xl p-5 shadow-sm">
                   <div className="flex items-center justify-between gap-2 mb-4">

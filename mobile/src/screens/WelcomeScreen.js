@@ -76,7 +76,6 @@ export default function WelcomeScreen({ onLogin, onSignup }) {
     return () => anim.stop();
   }, [heroEnter, bottomEnter, reducedMotion]);
 
-  // Automatic slide switching — pauses under OS Reduce Motion, manual drag, or Pause toggle
   useEffect(() => {
     if (dragging || paused || reducedMotion) return undefined;
     const t = setTimeout(() => {

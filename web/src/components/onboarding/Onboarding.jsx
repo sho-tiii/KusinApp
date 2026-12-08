@@ -201,9 +201,7 @@ export default function Onboarding({
   const exitHandler = onCancel || onSkip;
   const [step, setStep] = useState(1);
 
-  // Step 1
   const [household, setHousehold] = useState(initialData?.household || "");
-  // Step 2
   const [goals, setGoals] = useState(Array.isArray(initialData?.goals) ? initialData.goals : []);
   const [dietaryRestrictions, setDietaryRestrictions] = useState(
     Array.isArray(initialData?.dietaryRestrictions) ? initialData.dietaryRestrictions : []
@@ -211,14 +209,12 @@ export default function Onboarding({
   const [comorbidities, setComorbidities] = useState(
     Array.isArray(initialData?.comorbidities) ? initialData.comorbidities : []
   );
-  // Step 3 (US-03 Detailed Cooking Preferences)
   const [cookingSkill, setCookingSkill] = useState(initialData?.cookingSkill || "");
   const [vegTexture, setVegTexture] = useState(initialData?.vegTexture || "");
   const [spiceLevel, setSpiceLevel] = useState(initialData?.spiceLevel || "");
   const [preferredMethods, setPreferredMethods] = useState(
     Array.isArray(initialData?.preferredMethods) ? initialData.preferredMethods : []
   );
-  // Step 4 (Health Goals) — honor initialGender passed from registration
   const [gender, setGender] = useState(initialData?.gender || initialGender || "");
   const [age, setAge] = useState(initialData?.age ? String(initialData.age) : "");
   const [heightCm, setHeightCm] = useState(
@@ -229,7 +225,6 @@ export default function Onboarding({
   );
   const [weightGoal, setWeightGoal] = useState(initialData?.weightGoal || "");
 
-  // Metric editor modal state
   const [editingField, setEditingField] = useState(null);
   const [editorText, setEditorText] = useState("");
   const [errorModal, setErrorModal] = useState(null);
@@ -395,7 +390,6 @@ export default function Onboarding({
 
   return (
     <div className="w-full">
-      {/* Top Bar */}
       <div className="flex items-center justify-between mb-6">
         <button
           type="button"
@@ -423,7 +417,6 @@ export default function Onboarding({
         </div>
       </div>
 
-      {/* STEP 1: WHO ARE YOU COOKING FOR? */}
       {step === 1 && (
         <div className="motion-panel">
           <h1 className="text-2xl font-display font-bold text-[#1C1917] text-center tracking-tight">
@@ -466,7 +459,6 @@ export default function Onboarding({
         </div>
       )}
 
-      {/* STEP 2: GOALS, ALLERGIES & COMORBIDITIES */}
       {step === 2 && (
         <div className="motion-panel">
           <h1 className="text-2xl font-display font-bold text-[#1C1917] tracking-tight">
@@ -556,7 +548,6 @@ export default function Onboarding({
         </div>
       )}
 
-      {/* STEP 3: YOUR COOKING STYLE */}
       {step === 3 && (
         <div className="motion-panel">
           <h1 className="text-2xl font-display font-bold text-[#1C1917] tracking-tight">
@@ -673,7 +664,6 @@ export default function Onboarding({
         </div>
       )}
 
-      {/* STEP 4: HEALTH GOALS & BMI/BMR */}
       {step === 4 && (
         <div className="motion-panel">
           <h1 className="text-2xl font-display font-bold text-[#1C1917] tracking-tight">
@@ -834,7 +824,6 @@ export default function Onboarding({
         </div>
       )}
 
-      {/* Primary Continue Button & Skip */}
       <div className="mt-6">
         <button
           type="button"
@@ -861,7 +850,6 @@ export default function Onboarding({
         </div>
       </div>
 
-      {/* Custom Stepper Modal for Age / Height / Weight */}
       {editingField && activeLim && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/45 backdrop-blur-sm animate-fade-in"

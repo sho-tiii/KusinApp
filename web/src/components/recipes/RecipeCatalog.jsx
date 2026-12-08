@@ -61,16 +61,11 @@ function FilterAccordion({ title, defaultOpen = false, activeCount = 0, children
   );
 }
 
-/**
- * Filipino Recipe Catalog with strict allergy/comorbidity filtering,
- * responsive mobile filter drawer, live non-empty facet counts, and clean photo-first cards.
- */
 export default function RecipeCatalog({
   userProfile,
   recipes: providedRecipes = null,
   loadingRecipes: providedLoading = false,
   usingStarterFallback: providedFallback = false,
-  dbError: providedError = "",
   initialPreset = null,
   savedRecipesMap = {},
   onToggleSave,
@@ -78,7 +73,6 @@ export default function RecipeCatalog({
 }) {
   const [localRecipes, setLocalRecipes] = useState([]);
   const [localLoading, setLocalLoading] = useState(providedRecipes === null);
-  const [localError, setLocalError] = useState("");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const [searchInput, setSearchInput] = useState(() => initialPreset?.search ?? "");
@@ -118,12 +112,10 @@ export default function RecipeCatalog({
       (list) => {
         setLocalRecipes(list);
         setLocalLoading(false);
-        setLocalError("");
       },
       {
         includeDrafts: false,
-        onError: (err) => {
-          setLocalError(err?.message || "Showing offline starter catalog.");
+        onError: () => {
           setLocalLoading(false);
         },
       }
@@ -132,7 +124,6 @@ export default function RecipeCatalog({
   }, [providedRecipes]);
 
   const loading = providedRecipes !== null ? providedLoading : localLoading;
-  const dbError = providedRecipes !== null ? providedError : localError;
   const usingStarterFallback =
     providedRecipes !== null ? providedFallback : !localLoading && localRecipes.length === 0;
   const sourceRecipes =
@@ -142,7 +133,6 @@ export default function RecipeCatalog({
       ? STARTER_RECIPES
       : localRecipes;
 
-  // Live facet counts so zero-match dead options are hidden unless explicitly selected
   const facetCounts = useMemo(() => {
     const mealCounts = {};
     const regionCounts = {};
@@ -436,7 +426,6 @@ export default function RecipeCatalog({
         if (maxCalories !== "All" && Number(r.caloriesPerServing) > Number(maxCalories)) {
           return false;
         }
-        // Strict food safety: enforce ALL user comorbidities and ALL dietary/allergy restrictions
         if (matchMyProfile && onboarding) {
           if (
             userConditions.length > 0 &&
@@ -721,7 +710,6 @@ export default function RecipeCatalog({
 
   return (
     <div className="w-full max-w-[1160px] mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-16">
-      {/* Centered Hero Header + Pill Search */}
       <div className="text-center max-w-[640px] mx-auto mb-8 sm:mb-10">
         <h1 className="text-3xl sm:text-[42px] font-display font-bold text-[#1C1917] tracking-[-0.025em] leading-tight">
           Explore Authentic Filipino <span className="text-[#B45309]">Recipes</span>
@@ -772,7 +760,6 @@ export default function RecipeCatalog({
         </form>
       </div>
 
-      {/* 2-Column Layout: Desktop Sidebar + Main Catalog Grid */}
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         <aside
           aria-label="Recipe filters"
@@ -809,9 +796,7 @@ export default function RecipeCatalog({
           {renderFilterGroups("desktop-catalog")}
         </aside>
 
-        {/* Right Main Catalog Area */}
         <div className="flex-1 min-w-0 w-full">
-          {/* Top Bar: Heading + Mobile Filter Trigger + Sort */}
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <h2 className="text-sm font-semibold text-[#57534E]">
@@ -877,7 +862,6 @@ export default function RecipeCatalog({
             </div>
           </div>
 
-          {/* Active Filter Chips Bar */}
           {activeChips.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 mb-5" aria-label="Active filters">
               {activeChips.map((chip) => (
@@ -903,12 +887,6 @@ export default function RecipeCatalog({
               >
                 Clear all
               </button>
-            </div>
-          )}
-
-          {usingStarterFallback && dbError && (
-            <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-[#FDF8EE] border border-[#FDE68A] text-xs text-[#92400E]">
-              Showing built-in Filipino starter catalog ({sourceRecipes.length} dishes).
             </div>
           )}
 
@@ -1063,7 +1041,6 @@ export default function RecipeCatalog({
         </div>
       </div>
 
-      {/* Mobile Slide-Over Filter Drawer */}
       {mobileFiltersOpen && (
         <div
           className="lg:hidden fixed inset-0 z-[9990] flex justify-end bg-[#1C1917]/50 backdrop-blur-xs animate-fade-in"

@@ -22,7 +22,6 @@ import WebHome from "./components/home/WebHome";
 import RecipeCatalog from "./components/recipes/RecipeCatalog";
 import RecipeCover from "./components/recipes/RecipeCover";
 
-// Route-level code splitting for secondary and admin bundles
 const Onboarding = lazy(() => import("./components/onboarding/Onboarding"));
 const AdminLogin = lazy(() => import("./components/admin/AdminLogin"));
 const AdminPortal = lazy(() => import("./components/admin/AdminPortal"));
@@ -111,14 +110,12 @@ export default function App() {
   const [userProfile, setUserProfile] = useState(null);
   const [isLoadingProfile, setIsLoadingProfile] = useState(() => Boolean(auth));
 
-  // Onboarding flow states: 'setupIntro' -> 'onboarding' -> 'allSet' -> 'home'
   const [flowStep, setFlowStep] = useState(null);
   const [showPersonalizeBanner, setShowPersonalizeBanner] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [mobileAppModalOpen, setMobileAppModalOpen] = useState(false);
-  const [legalModalTab, setLegalModalTab] = useState(null); // null | 'privacy' | 'terms'
+  const [legalModalTab, setLegalModalTab] = useState(null);
 
-  // Auth Modal state
   const [authModal, setAuthModal] = useState({
     isOpen: false,
     initialTab: "login",
@@ -127,15 +124,12 @@ export default function App() {
   const pendingSaveRecipeRef = useRef(null);
   const preserveRecipeOnSignupRef = useRef(false);
 
-  // Shared live recipe catalog, saved bookmarks & custom collections
   const [dbRecipes, setDbRecipes] = useState([]);
   const [loadingRecipes, setLoadingRecipes] = useState(true);
-  const [recipesDbError, setRecipesDbError] = useState("");
   const [catalogPreset, setCatalogPreset] = useState(null);
   const [savedRecipesMap, setSavedRecipesMap] = useState({});
   const [collections, setCollections] = useState([]);
 
-  // Floating toast feedback (with optional 1-click Undo action)
   const [toastState, setToastState] = useState(null);
 
   const showToast = useCallback((message, action = null) => {
@@ -152,7 +146,6 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toastState]);
 
-  // Close avatar menu on Escape
   useEffect(() => {
     if (!avatarMenuOpen) return undefined;
     const onKey = (e) => {
@@ -162,18 +155,15 @@ export default function App() {
     return () => document.removeEventListener("keydown", onKey);
   }, [avatarMenuOpen]);
 
-  // Subscribe to published recipes once for Home, Catalog, Detail, and Saved
   useEffect(() => {
     const unsub = subscribeRecipes(
       (list) => {
         setDbRecipes(list);
         setLoadingRecipes(false);
-        setRecipesDbError("");
       },
       {
         includeDrafts: false,
-        onError: (err) => {
-          setRecipesDbError(err?.message || "Showing offline starter catalog.");
+        onError: () => {
           setLoadingRecipes(false);
         },
       }
@@ -190,7 +180,6 @@ export default function App() {
       null
     : null;
 
-  // Subscribe to signed-in user's saved recipes & collections
   useEffect(() => {
     if (!currentUser?.uid) return undefined;
     const unsubSaved = subscribeSavedRecipes(currentUser.uid, setSavedRecipesMap);
@@ -201,7 +190,6 @@ export default function App() {
     };
   }, [currentUser?.uid]);
 
-  // Sync portal (?portal=admin) and hash routes (#catalog, #recipe/:id, #about, etc.) with synchronous top scroll
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     const syncFromUrl = () => {
@@ -385,7 +373,7 @@ export default function App() {
               await toggleSavedRecipe(currentUser.uid, recipe, false);
               showToast(`Restored "${recipe.title}".`);
             } catch {
-              // ignore
+              showToast("Could not restore recipe.");
             }
           },
         });
@@ -475,7 +463,7 @@ export default function App() {
     try {
       await skipUserOnboarding(currentUser?.uid);
     } catch {
-      // non-blocking
+      void 0;
     }
     await refreshProfile();
     setFlowStep("home");
@@ -501,9 +489,6 @@ export default function App() {
     !isLoadingProfile &&
     (flowStep === "setupIntro" || flowStep === "onboarding" || flowStep === "allSet");
 
-  // =========================================================================
-  // VIEW 1: ADMIN & SUPER ADMIN PORTAL
-  // =========================================================================
   if (portal === "admin") {
     return (
       <Suspense fallback={<LazyFallback />}>
@@ -528,7 +513,6 @@ export default function App() {
     );
   }
 
-  // Primary nav links (consistent across desktop, mobile drawer, and guests/signed-in users)
   const navLinks = [
     ["home", "Home"],
     ["catalog", "Recipe Catalog"],
@@ -542,12 +526,8 @@ export default function App() {
     activeRecipes[2] || activeRecipes[1],
   ].filter(Boolean);
 
-  // =========================================================================
-  // VIEW 2: UNIFIED KUSINAPP WEB
-  // =========================================================================
   return (
     <div className="flex-1 flex flex-col min-h-screen bg-[#FAF7F2] text-[#1C1917]">
-      {/* Skip Link for Keyboard Users */}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[10050] focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#1C1917] focus:text-white focus:text-xs focus:font-bold"
@@ -555,10 +535,8 @@ export default function App() {
         Skip to main content
       </a>
 
-      {/* Sticky Warm-White Header */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#EAE4D8]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-8 h-[68px] flex items-center justify-between gap-4">
-          {/* Left: Logo */}
           <button
             type="button"
             onClick={() => navigateSection("home")}
@@ -572,7 +550,6 @@ export default function App() {
             />
           </button>
 
-          {/* Center Navigation */}
           <nav className="hidden md:flex items-center gap-7" aria-label="Main navigation">
             {navLinks.map(([id, label]) => {
               const active =
@@ -601,7 +578,6 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right: Calm Account / Auth Controls + Mobile Hamburger */}
           <div className="flex items-center gap-2.5 shrink-0">
             {currentUser ? (
               <div className="relative">
@@ -723,7 +699,6 @@ export default function App() {
               </>
             )}
 
-            {/* Mobile Hamburger (True 44x44px touch target) */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
@@ -757,7 +732,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile Drawer */}
         {mobileMenuOpen && (
           <div className="md:hidden border-t border-[#EAE4D8] bg-white px-4 py-3 space-y-1 motion-panel">
             {navLinks.map(([id, label]) => (
@@ -795,7 +769,6 @@ export default function App() {
         )}
       </header>
 
-      {/* Non-hijacking Inline Personalization Banner (shown when guest registers via Save Recipe) */}
       {showPersonalizeBanner && currentUser && !inOnboardingFlow && !userProfile?.onboardingCompleted && (
         <div className="bg-[#FDF8EE] border-b border-[#FDE68A]">
           <div className="max-w-[1120px] mx-auto px-4 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -826,7 +799,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Accessible Live Feedback Toast with optional Undo action */}
       {toastState && (
         <div
           role="status"
@@ -847,9 +819,7 @@ export default function App() {
         </div>
       )}
 
-      {/* MAIN CONTENT */}
       <main id="main-content" className="flex-1 flex flex-col">
-        {/* ONBOARDING FLOW: STEP 1 (SETUP INTRO) */}
         {inOnboardingFlow && flowStep === "setupIntro" && (
           <div className="w-full max-w-[490px] mx-auto px-4 py-12">
             <div className="bg-white border border-[#EAE4D8] rounded-[20px] shadow-sm p-7 sm:p-9 text-center motion-panel">
@@ -900,7 +870,6 @@ export default function App() {
           </div>
         )}
 
-        {/* ONBOARDING FLOW: STEP 2 (4-STEP WIZARD) */}
         {inOnboardingFlow && flowStep === "onboarding" && (
           <Suspense fallback={<LazyFallback />}>
             <div className="w-full max-w-[680px] mx-auto px-4 py-8">
@@ -922,7 +891,6 @@ export default function App() {
           </Suspense>
         )}
 
-        {/* ONBOARDING FLOW: STEP 3 (ALL SET) */}
         {inOnboardingFlow && flowStep === "allSet" && (
           <div className="w-full max-w-[460px] mx-auto px-4 py-12">
             <div className="bg-white border border-[#EAE4D8] rounded-[20px] shadow-sm p-8 text-center motion-panel">
@@ -981,7 +949,6 @@ export default function App() {
           </div>
         )}
 
-        {/* NAV SECTION: HOME */}
         {navSection === "home" && !inOnboardingFlow && (
           <WebHome
             recipes={activeRecipes}
@@ -991,7 +958,6 @@ export default function App() {
           />
         )}
 
-        {/* NAV SECTION: RECIPE CATALOG */}
         {navSection === "catalog" && !inOnboardingFlow && (
           <RecipeCatalog
             key={catalogPreset?._ts || "default"}
@@ -999,7 +965,6 @@ export default function App() {
             recipes={activeRecipes}
             loadingRecipes={loadingRecipes}
             usingStarterFallback={usingStarterFallback}
-            dbError={recipesDbError}
             initialPreset={catalogPreset}
             savedRecipesMap={savedRecipesMap}
             onToggleSave={handleToggleSave}
@@ -1007,7 +972,6 @@ export default function App() {
           />
         )}
 
-        {/* NAV SECTION: FULL-PAGE RECIPE DETAIL */}
         {navSection === "detail" && !inOnboardingFlow && selectedRecipe && (
           <Suspense fallback={<LazyFallback />}>
             <RecipeDetailPage
@@ -1024,7 +988,6 @@ export default function App() {
           </Suspense>
         )}
 
-        {/* Fallback if #recipe/<unknown-id> is opened directly */}
         {navSection === "detail" && !inOnboardingFlow && !selectedRecipe && !loadingRecipes && (
           <div className="max-w-[520px] mx-auto px-4 py-20 text-center">
             <h1 className="text-2xl font-display font-bold text-[#1C1917]">Recipe not found</h1>
@@ -1041,7 +1004,6 @@ export default function App() {
           </div>
         )}
 
-        {/* NAV SECTION: SAVED RECIPES */}
         {navSection === "saved" && !inOnboardingFlow && (
           <Suspense fallback={<LazyFallback />}>
             <SavedRecipes
@@ -1060,11 +1022,9 @@ export default function App() {
           </Suspense>
         )}
 
-        {/* NAV SECTION: ABOUT US */}
         {navSection === "about" && !inOnboardingFlow && (
           <section className="max-w-[1120px] mx-auto px-4 sm:px-8 py-14 sm:py-20 w-full">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-              {/* Left Editorial Copy */}
               <div>
                 <h1 className="text-3xl sm:text-[46px] font-display font-bold text-[#1C1917] tracking-[-0.025em] leading-[1.08]">
                   Made for the
@@ -1104,7 +1064,7 @@ export default function App() {
                     onClick={() => setMobileAppModalOpen(true)}
                     className="h-11 px-5 rounded-full bg-white border border-[#D6CEC0] hover:border-[#1C1917] text-sm font-bold text-[#1C1917] press-scale cursor-pointer"
                   >
-                    Mobile Companion
+                    Get the Mobile App
                   </button>
                 </div>
 
@@ -1113,7 +1073,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Right: 3-Photo Overlapping Editorial Collage using resilient RecipeCover */}
               <div className="relative h-[340px] sm:h-[400px] flex items-center justify-center">
                 {aboutPhotos[0] && (
                   <div className="w-[265px] sm:w-[320px] h-[245px] sm:h-[290px] rounded-[20px] overflow-hidden border-4 border-white shadow-card translate-x-6 -translate-y-4">
@@ -1151,7 +1110,6 @@ export default function App() {
           </section>
         )}
 
-        {/* NAV SECTION: ACCOUNT & PROFILE */}
         {navSection === "profile" && !inOnboardingFlow && currentUser && (
           <div className="w-full max-w-[580px] mx-auto px-4 py-10">
             <div className="flex items-center justify-between gap-3 mb-5">
@@ -1265,7 +1223,6 @@ export default function App() {
         )}
       </main>
 
-      {/* Clean Public Footer (Admin Portal removed from consumer footer — accessed via ?portal=admin or admin menu) */}
       <footer className="bg-white border-t border-[#EAE4D8] mt-auto">
         <div className="max-w-[1160px] mx-auto px-4 sm:px-8 pt-10 pb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.1fr] gap-8">
           <div>
@@ -1321,7 +1278,7 @@ export default function App() {
                   onClick={() => setMobileAppModalOpen(true)}
                   className="bg-transparent border-0 py-2 px-0 min-h-[44px] flex items-center text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
                 >
-                  Mobile Companion (Beta)
+                  Mobile App
                 </button>
               </li>
             </ul>
@@ -1360,7 +1317,6 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Auth Modal */}
       <AuthModal
         isOpen={authModal.isOpen}
         initialTab={authModal.initialTab}
@@ -1383,9 +1339,8 @@ export default function App() {
               if (p) setUserProfile(p);
             }
           } catch {
-            // non-blocking
+            void 0;
           }
-          // Non-hijacking flow: if signing up while saving a dish, stay on the dish + show gentle banner
           if (preserveRecipeOnSignupRef.current) {
             setFlowStep("home");
             setShowPersonalizeBanner(true);
@@ -1396,13 +1351,12 @@ export default function App() {
         }}
       />
 
-      {/* Honest Consumer Mobile Companion Preview Modal (Beta) */}
       <ConfirmationModal
         isOpen={mobileAppModalOpen}
         onClose={() => setMobileAppModalOpen(false)}
         onConfirm={() => setMobileAppModalOpen(false)}
         maxWidth="max-w-[500px]"
-        title="KusinApp Mobile Companion (Beta)"
+        title="KusinApp Mobile App"
         confirmText="Done"
         cancelText=""
       >
@@ -1427,27 +1381,11 @@ export default function App() {
           </div>
 
           <div className="p-3.5 rounded-xl bg-[#FDF8EE] border border-[#FDE68A] text-xs text-[#92400E]">
-            <strong>Public Beta Status:</strong> iOS App Store and Google Play builds are in academic capstone testing via Expo Go.
+            Available on <strong>iOS &amp; Android</strong> — sign in with your KusinApp account to keep your meal plans, saved recipes, and nutrition goals in sync across devices.
           </div>
-
-          <details className="rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] px-3.5 py-2.5 text-xs">
-            <summary className="font-bold text-[#1C1917] cursor-pointer select-none">
-              Developer &amp; Panelist Preview Instructions (Expo Go)
-            </summary>
-            <div className="mt-2 pt-2 border-t border-[#EAE4D8] text-[#57534E] space-y-1.5">
-              <p className="m-0">
-                1. Install the free <strong>Expo Go</strong> app on iOS or Android.
-              </p>
-              <p className="m-0">
-                2. From the project&apos;s <code className="px-1.5 py-0.5 rounded bg-white border border-[#EAE4D8] text-[#1C1917]">/mobile</code> folder, run{" "}
-                <code className="px-1.5 py-0.5 rounded bg-white border border-[#EAE4D8] text-[#1C1917]">npx expo start</code> and scan the QR code.
-              </p>
-            </div>
-          </details>
         </div>
       </ConfirmationModal>
 
-      {/* Working Footer Privacy & Terms Modal */}
       <ConfirmationModal
         isOpen={Boolean(legalModalTab)}
         onClose={() => setLegalModalTab(null)}

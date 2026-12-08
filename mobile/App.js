@@ -54,7 +54,6 @@ function Root() {
   const routeRef = useRef(route);
   routeRef.current = route;
 
-  // Smooth directional slide + fade + scale transition between screens
   const anim = useRef(new Animated.Value(1)).current;
   const dir = useRef(1);
   const go = useCallback(
@@ -108,7 +107,6 @@ function Root() {
     try {
       setProfile(await getMobileUserProfile(user.uid));
     } catch {
-      // keep previous profile
     }
   };
 
@@ -152,7 +150,6 @@ function Root() {
           try {
             await skipMobileOnboarding(user?.uid);
           } catch {
-            // non-blocking
           }
           await refreshProfile();
           go("home");
@@ -170,7 +167,6 @@ function Root() {
           try {
             await skipMobileOnboarding(user?.uid);
           } catch {
-            // non-blocking
           }
           await refreshProfile();
           go("home");
@@ -222,39 +218,27 @@ function Root() {
   );
 }
 
-/**
- * Choreographed Multi-Stage KusinApp Entrance Animation (Clean Logo Only, No Circle BG):
- * 1. Emblem (Golden House + Steaming Pot + Chili + Leaves) springs in with tactile bounce & subtle tilt.
- * 2. "KusinApp" Wordmark glides up & locks into place.
- * 3. Golden divider line expands outward & "Lasang Pinoy sa Bawat Luto." tagline reveals.
- * 4. Smooth cinematic zoom-lift exit into the Welcome screen.
- */
 function Splash({ ready, onDone }) {
-  // Stage 1: Emblem
   const emblemOpacity = useRef(new Animated.Value(0)).current;
   const emblemScale = useRef(new Animated.Value(0.45)).current;
   const emblemY = useRef(new Animated.Value(30)).current;
   const emblemTilt = useRef(new Animated.Value(0)).current;
 
-  // Stage 2: Wordmark ("KusinApp")
   const wordOpacity = useRef(new Animated.Value(0)).current;
   const wordScale = useRef(new Animated.Value(0.84)).current;
   const wordY = useRef(new Animated.Value(22)).current;
 
-  // Stage 3: Golden Bar & Tagline ("Lasang Pinoy sa Bawat Luto.")
   const lineScaleX = useRef(new Animated.Value(0.01)).current;
   const lineOpacity = useRef(new Animated.Value(0)).current;
   const tagOpacity = useRef(new Animated.Value(0)).current;
   const tagY = useRef(new Animated.Value(12)).current;
 
-  // Stage 4: Exit transition
   const exitProgress = useRef(new Animated.Value(0)).current;
 
   const [minTimePassed, setMinTimePassed] = useState(false);
 
   useEffect(() => {
     Animated.parallel([
-      // 1. Emblem spring-in with playful tilt settle
       Animated.timing(emblemOpacity, {
         toValue: 1,
         duration: 420,
@@ -288,7 +272,6 @@ function Splash({ ready, onDone }) {
         }),
       ]),
 
-      // 2. Wordmark ("KusinApp") staggered reveal at 320ms
       Animated.sequence([
         Animated.delay(320),
         Animated.parallel([
@@ -313,7 +296,6 @@ function Splash({ ready, onDone }) {
         ]),
       ]),
 
-      // 3. Golden bar + Tagline reveal at 640ms
       Animated.sequence([
         Animated.delay(640),
         Animated.parallel([
@@ -402,7 +384,6 @@ function Splash({ ready, onDone }) {
           },
         ]}
       >
-        {/* Stage 1: Emblem (Golden House + Steaming Pot + Chili + Leaves) */}
         <Animated.View
           style={{
             opacity: emblemOpacity,
@@ -420,7 +401,6 @@ function Splash({ ready, onDone }) {
           />
         </Animated.View>
 
-        {/* Stage 2: "KusinApp" Wordmark */}
         <Animated.View
           style={{
             opacity: wordOpacity,
@@ -435,7 +415,6 @@ function Splash({ ready, onDone }) {
           />
         </Animated.View>
 
-        {/* Stage 3: Expanding Golden Accent Line + Tagline */}
         <Animated.View
           style={[
             styles.goldDivider,

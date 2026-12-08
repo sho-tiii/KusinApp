@@ -1,9 +1,6 @@
 import { useState } from "react";
 import { sendPasswordResetLink } from "../../services/authService";
 
-/**
- * Email Link Password Reset Component (Shared between User and Admin portals).
- */
 export default function ForgotPassword({ onBackToLogin, isAdminPortal = false }) {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);

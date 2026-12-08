@@ -13,9 +13,6 @@ const COMORBIDITY_LABELS = Object.fromEntries(
   COMORBIDITY_OPTIONS.map((c) => [c.id, c.label.split(" (")[0]])
 );
 
-/**
- * Clean read-only Admin Recipe Preview Modal with focus trap and warm kitchen tokens.
- */
 export default function RecipeDetailModal({ recipe, onClose }) {
   const containerRef = useModalFocusTrap({
     isOpen: Boolean(recipe),

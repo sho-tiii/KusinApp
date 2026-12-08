@@ -158,14 +158,6 @@ const ARCHIPELAGO_DATA = {
   ],
 };
 
-/**
- * Distilled KusinApp Web Home:
- * - Focused Hero search + 3 quick cravings + 1 browse link (≤4 options)
- * - Unobstructed Featured showcase (zero clipped overlap, zero photo text pills)
- * - 4 balanced Mood cards (2x2 on mobile, 4-col on desktop)
- * - Simplified Regional Explorer (no redundant CTA strips or card-in-card nesting)
- * - Honest Stageshow Mobile Companion Beta section
- */
 export default function WebHome({
   recipes = [],
   onExploreCatalog,
@@ -197,7 +189,6 @@ export default function WebHome({
     return recipes[0] || null;
   };
 
-  // Pick 6 distinct signature Filipino dishes spanning Luzon, Visayas, and Mindanao
   const featuredSlides = useMemo(() => {
     const preferredIds = [
       "starter-chicken-adobo-gata",
@@ -266,7 +257,6 @@ export default function WebHome({
 
   return (
     <div className="w-full">
-      {/* 1. CENTERED HERO SECTION */}
       <section className="max-w-[880px] mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-10 text-center">
         <h1 className="text-[34px] sm:text-[52px] font-display font-bold text-[#1C1917] tracking-[-0.03em] leading-[1.1]">
           What&apos;s Cooking in Your{" "}
@@ -293,7 +283,6 @@ export default function WebHome({
           Explore everyday Filipino dishes filtered by market budget and household health needs.
         </p>
 
-        {/* Primary Floating Pill Search Bar (True 44px touch controls) */}
         <form
           onSubmit={handleHeroSearch}
           role="search"
@@ -330,7 +319,6 @@ export default function WebHome({
           </button>
         </form>
 
-        {/* <= 4 Quiet Quick Cravings + Browse Link */}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           {QUICK_CRAVINGS.map((chip) => (
             <button
@@ -353,7 +341,6 @@ export default function WebHome({
         </div>
       </section>
 
-      {/* 2. FEATURED FILIPINO RECIPES — CALM NON-OVERLAPPING SHOWCASE */}
       <section
         id="featured-recipes"
         className="max-w-[1100px] mx-auto px-4 sm:px-6 pt-2 pb-14"
@@ -388,7 +375,6 @@ export default function WebHome({
           </div>
         </div>
 
-        {/* Desktop (md+): Calm 3-card row with zero clipped side-card shards */}
         {featuredSlides.length > 0 && (
           <div
             tabIndex={0}
@@ -400,7 +386,6 @@ export default function WebHome({
             onPointerUp={handleCarouselPointerUp}
             className="focus-visible:outline-2 rounded-2xl"
           >
-            {/* Desktop 3-Up Grid */}
             <div className="hidden md:grid grid-cols-3 gap-5">
               {desktopSlides.map((dish, idx) => {
                 const mins = (Number(dish.prepTimeMins) || 0) + (Number(dish.cookTimeMins) || 0);
@@ -452,7 +437,6 @@ export default function WebHome({
               })}
             </div>
 
-            {/* Mobile (<md): Single crisp full-width featured card (zero clipped side titles) */}
             {featuredSlides[currentIdx] && (() => {
               const dish = featuredSlides[currentIdx];
               const mins = (Number(dish.prepTimeMins) || 0) + (Number(dish.cookTimeMins) || 0);
@@ -499,7 +483,6 @@ export default function WebHome({
           </div>
         )}
 
-        {/* Accessible Slide Indicator */}
         <div
           className="mt-4 flex items-center justify-center gap-1.5"
           role="tablist"
@@ -528,7 +511,6 @@ export default function WebHome({
         </div>
       </section>
 
-      {/* 3. ANONG ULAM TODAY? (4 Balanced Mood Cards -> crisp 2x2 on Mobile, 4-col on Desktop) */}
       <section
         id="anong-ulam"
         className="w-full bg-white border-y border-[#EAE4D8] py-14 px-4 sm:px-6"
@@ -572,7 +554,6 @@ export default function WebHome({
         </div>
       </section>
 
-      {/* 4. FLAVORS ACROSS THE PHILIPPINES (Simplified Regional Explorer) */}
       <section
         id="regional-explorer"
         className="max-w-[1000px] mx-auto px-4 sm:px-6 py-14 text-center"
@@ -584,7 +565,6 @@ export default function WebHome({
           Regional culinary traditions from Luzon, Visayas, and Mindanao.
         </p>
 
-        {/* LUZON | VISAYAS | MINDANAO underline tabs */}
         <div
           role="tablist"
           aria-label="Philippine island groups"
@@ -611,7 +591,6 @@ export default function WebHome({
           })}
         </div>
 
-        {/* Sub-region selector only when an island has multiple regions (Luzon) */}
         {subRegions.length > 1 && (
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {subRegions.map((sr) => {
@@ -635,7 +614,6 @@ export default function WebHome({
           </div>
         )}
 
-        {/* Feature Card (clean unobstructed photo + flattened content) */}
         {activeRegion && (
           <div
             key={activeRegion.key}
@@ -659,7 +637,6 @@ export default function WebHome({
                 {activeRegion.description}
               </p>
 
-              {/* Signature Dish Inline Link Row (flat hairline divider, zero nested cards) */}
               <div className="mt-4 pt-4 border-t border-[#EAE4D8]">
                 <button
                   type="button"
@@ -676,7 +653,6 @@ export default function WebHome({
                 </button>
               </div>
 
-              {/* Quick Dish Links */}
               <div className="mt-4">
                 <div className="text-xs font-semibold text-[#57534E] mb-1.5">Also discover</div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -719,10 +695,8 @@ export default function WebHome({
         )}
       </section>
 
-      {/* 5. MOBILE COMPANION PROMO BANNER (Stageshow Interactive Dual-Phone Preview + Honest Beta CTA) */}
       <section className="max-w-[1060px] mx-auto px-4 sm:px-6 pb-14">
         <div className="rounded-[24px] bg-gradient-to-br from-white via-[#FDF8EE] to-[#F7ECDA] border border-[#EAE4D8] p-7 sm:p-11 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center overflow-hidden relative">
-          {/* Left Copy */}
           <div>
             <h2 className="text-2xl sm:text-[36px] font-display font-bold text-[#1C1917] tracking-tight leading-[1.12]">
               Your Filipino Kitchen,
@@ -744,13 +718,12 @@ export default function WebHome({
                 onClick={onOpenMobileModal}
                 className="h-11 px-6 rounded-full bg-[#1C1917] hover:bg-[#292524] text-white text-xs font-bold inline-flex items-center gap-2 press-scale cursor-pointer"
               >
-                <span>Preview Mobile Companion (Beta)</span>
+                <span>Get the Mobile App</span>
                 <span aria-hidden="true">→</span>
               </button>
             </div>
           </div>
 
-          {/* Right: Stageshow Interactive Dual-Phone Product Preview */}
           <MobileShowcaseStage recipes={recipes} />
         </div>
       </section>

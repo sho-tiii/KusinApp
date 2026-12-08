@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const METHOD_PALETTES = {
   "Sabaw / Soup": "from-amber-800 via-orange-700 to-amber-600",
@@ -10,11 +10,6 @@ const METHOD_PALETTES = {
   "Kinilaw / Fresh": "from-teal-800 via-cyan-700 to-amber-600",
 };
 
-/**
- * Progressive Filipino Recipe Cover component.
- * Loads verified free Wikimedia Commons / admin-supplied imageUrl, gracefully retries
- * imageFallbackUrl on load error, and renders a warm culinary cover if offline or blank.
- */
 export default function RecipeCover(props) {
   const srcKey = `${props.recipe?.imageUrl || ""}|${props.recipe?.imageFallbackUrl || ""}`;
   return <RecipeCoverInner key={srcKey} {...props} />;
@@ -32,10 +27,20 @@ function RecipeCoverInner({
 }) {
   const primarySrc = recipe?.imageUrl || "";
   const fallbackSrc = recipe?.imageFallbackUrl || "";
+  const initialSrc = primarySrc || fallbackSrc || "";
+  const isLocalAsset = initialSrc.startsWith("/");
 
-  const [activeSrc, setActiveSrc] = useState(primarySrc || fallbackSrc || "");
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(!primarySrc && !fallbackSrc);
+  const imgRef = useRef(null);
+  const [activeSrc, setActiveSrc] = useState(initialSrc);
+  const [loaded, setLoaded] = useState(isLocalAsset);
+  const [failed, setFailed] = useState(!initialSrc);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, [activeSrc]);
 
   const handleImageError = () => {
     if (fallbackSrc && activeSrc !== fallbackSrc) {
@@ -46,9 +51,8 @@ function RecipeCoverInner({
     setFailed(true);
   };
 
-  // Fallback gracefully if a remote image stalls past 4s after mounting
   useEffect(() => {
-    if (loaded || failed || !activeSrc) return undefined;
+    if (loaded || failed || !activeSrc || activeSrc.startsWith("/")) return undefined;
     const timer = window.setTimeout(() => {
       if (fallbackSrc && activeSrc !== fallbackSrc) {
         setActiveSrc(fallbackSrc);
@@ -62,50 +66,30 @@ function RecipeCoverInner({
 
   return (
     <div
-      className={`relative overflow-hidden bg-gradient-to-br ${gradient} ${roundedClass} ${className} select-none`}
+      className={`relative overflow-hidden ${
+        failed ? `bg-gradient-to-br ${gradient}` : "bg-[#F5EFE3]"
+      } ${roundedClass} ${className} select-none`}
     >
-      {!loaded && (
-        <div
-          aria-hidden={!failed}
-          className="absolute inset-0 bg-[#1C1917]/55 flex flex-col items-center justify-center p-4 text-center text-white pointer-events-none"
-        >
-          <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 grid place-items-center mb-2">
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M3 11h18" />
-              <path d="M5 11v2a7 7 0 0 0 14 0v-2" />
-              <path d="M8 7c0-1.5 1-2.5 1-4" />
-              <path d="M12 7c0-1.5 1-2.5 1-4" />
-              <path d="M16 7c0-1.5 1-2.5 1-4" />
-              <path d="M9 21h6" />
-            </svg>
-          </div>
+      {failed && (
+        <div className="absolute inset-0 bg-[#1C1917]/45 flex flex-col items-center justify-center p-4 text-center text-white pointer-events-none">
           <span className="text-xs font-semibold text-white">
-            {recipe?.region?.split(" / ")[0] || "Filipino Kitchen"}
+            {recipe?.title || "Filipino Dish"}
           </span>
         </div>
       )}
 
       {!failed && activeSrc && (
         <img
+          ref={imgRef}
           src={activeSrc}
           alt={recipe?.title || "Filipino recipe"}
-          loading={priority ? "eager" : "lazy"}
+          loading={priority || activeSrc.startsWith("/") ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
           decoding="async"
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
           onError={handleImageError}
-          className={`relative w-full h-full object-cover transition-[opacity,transform] duration-300 ease-out ${
+          className={`relative w-full h-full object-cover transition-[opacity,transform] duration-200 ease-out ${
             loaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.01]"
           } ${imgClassName}`}
         />

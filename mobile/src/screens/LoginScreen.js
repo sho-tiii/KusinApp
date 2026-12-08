@@ -34,7 +34,6 @@ export default function LoginScreen({ onBack, onSignup }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Forgot Password Email Link Modal state
   const [forgotVisible, setForgotVisible] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   const [resetError, setResetError] = useState("");
@@ -151,7 +150,6 @@ export default function LoginScreen({ onBack, onSignup }) {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Custom Forgot Password Link Dialog */}
       <Modal
         transparent
         visible={forgotVisible}

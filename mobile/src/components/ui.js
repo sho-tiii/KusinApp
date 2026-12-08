@@ -20,10 +20,8 @@ import { colors, shadow } from "../theme";
 export const LOGO_ICON = require("../../assets/logo-stacked.png");
 const GOOGLE_G = require("../../assets/google-g.png");
 
-/** Safe top padding helper for Android status bar translucency / notches */
 export const SAFE_TOP_PAD = Platform.OS === "android" ? StatusBar.currentHeight || 24 : 0;
 
-/** Shared native reduced-motion hook honoring OS accessibility settings */
 export function useReducedMotion() {
   const [reduced, setReduced] = useState(false);
 
@@ -91,10 +89,6 @@ const IONICON_MAP = {
   trash: "trash-outline",
 };
 
-/**
- * Crisp native vector icons backed by @expo/vector-icons (Ionicons).
- * Marked non-accessible by default so decorative icons don't clutter TalkBack/VoiceOver.
- */
 export function Icon({ name, size = 18, color = colors.ink, style }) {
   const mapped = IONICON_MAP[name] || "ellipse-outline";
   return (
@@ -109,7 +103,6 @@ export function Icon({ name, size = 18, color = colors.ink, style }) {
   );
 }
 
-/** Entrance animation that respects OS Reduce Motion preference */
 export function FadeIn({ delay = 0, from = 14, style, children }) {
   const reduced = useReducedMotion();
   const v = useRef(new Animated.Value(reduced ? 1 : 0)).current;
@@ -154,7 +147,6 @@ export function FadeIn({ delay = 0, from = 14, style, children }) {
   );
 }
 
-/** Touch component with responsive opacity & native accessibility passthrough */
 export function ScalePress({
   onPress,
   disabled,
@@ -179,10 +171,6 @@ export function ScalePress({
   );
 }
 
-/**
- * Signature KusinApp Primary Amber Button (WCAG AAA 9.6:1 espresso ink on #F59E0B).
- * Accepts both `title` and `label` defensively (fixes P0 blank button bug).
- */
 export function PrimaryButton({
   title,
   label,
@@ -392,10 +380,6 @@ export function WarmGlow({ size = 320, style }) {
   );
 }
 
-/**
- * Shared ConfirmationModal matching web ConfirmationModal.jsx.
- * Defensively accepts BOTH `onClose` and `onCancel` (fixes P0 modal trap!).
- */
 export function ConfirmationModal({
   visible,
   onClose,
@@ -501,9 +485,6 @@ export function ConfirmationModal({
   );
 }
 
-/**
- * Shared SelectModal matching web Select.jsx custom dropdown / sheet.
- */
 export function SelectModal({
   visible,
   onClose,

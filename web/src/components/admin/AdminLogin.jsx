@@ -3,9 +3,6 @@ import { loginAdmin } from "../../services/adminService";
 import PasswordInput from "../common/PasswordInput";
 import ForgotPassword from "../auth/ForgotPassword";
 
-/**
- * Unified Admin & Super Admin Login — Focused form on mobile, editorial governance split on desktop.
- */
 export default function AdminLogin({ onLoginSuccess, onSwitchToUserPortal }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -37,7 +34,6 @@ export default function AdminLogin({ onLoginSuccess, onSwitchToUserPortal }) {
 
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-white text-[#1C1917]">
-      {/* LEFT: Desktop-Only Editorial Governance Context */}
       <div className="hidden lg:flex lg:flex-[1.05] flex-col justify-between py-12 px-16 bg-[#FAF7F2] border-r border-[#EAE4D8]">
         <div className="max-w-[480px] w-full mx-auto flex items-center min-h-[48px]">
           <img
@@ -83,7 +79,6 @@ export default function AdminLogin({ onLoginSuccess, onSwitchToUserPortal }) {
         </footer>
       </div>
 
-      {/* RIGHT: Administrative Sign-In or Forgot Password */}
       <div className="flex-1 flex items-center justify-center px-5 py-8 sm:p-12 lg:p-16 bg-white">
         <div className="w-full max-w-[420px]">
           <div className="lg:hidden mb-6">

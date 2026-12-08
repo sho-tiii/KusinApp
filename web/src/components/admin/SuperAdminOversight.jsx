@@ -22,9 +22,6 @@ function escapeCsvCell(value) {
   return str;
 }
 
-/**
- * Super Admin Activity Logs / Content Oversight (US-26).
- */
 export default function SuperAdminOversight({ role = "super_admin" }) {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);

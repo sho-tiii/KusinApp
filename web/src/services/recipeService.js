@@ -20,16 +20,17 @@ export function sanitizeImageUrl(url) {
   return "";
 }
 
-/**
- * Normalizes a Firebase recipes snapshot object into an array sorted by updatedAt desc.
- * Enriches previously seeded starter recipes with verified free cover images if not yet stored.
- */
 function normalizeRecipesSnapshot(val, { includeDrafts = false } = {}) {
   if (!val || typeof val !== "object") return [];
   return Object.entries(val)
     .map(([id, item]) => {
       const starterPhoto = STARTER_PHOTO_MAP[id];
-      const imageUrl = sanitizeImageUrl(item?.imageUrl) || starterPhoto?.imageUrl || "";
+      const storedUrl = sanitizeImageUrl(item?.imageUrl);
+      const isLegacyWikimedia = storedUrl.includes("upload.wikimedia.org");
+      const imageUrl =
+        (!storedUrl || isLegacyWikimedia) && starterPhoto?.imageUrl
+          ? starterPhoto.imageUrl
+          : storedUrl || starterPhoto?.imageUrl || "";
       const imageFallbackUrl =
         sanitizeImageUrl(item?.imageFallbackUrl) || starterPhoto?.imageFallbackUrl || "";
       const imageCredit = String(item?.imageCredit || starterPhoto?.imageCredit || "").trim();
@@ -52,11 +53,6 @@ function normalizeRecipesSnapshot(val, { includeDrafts = false } = {}) {
     .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
 }
 
-/**
- * Validates recipe payload for US-16.
- * Drafts only require a recipe title so incomplete recipes can remain in draft status.
- * Published recipes enforce full required metadata, ingredients, and cooking steps.
- */
 export function validateRecipeData(data, { forPublish = false } = {}) {
   const errors = [];
   const title = String(data?.title || "").trim();
@@ -105,9 +101,6 @@ export function validateRecipeData(data, { forPublish = false } = {}) {
   };
 }
 
-/**
- * Records an administrative content change for US-26 Super Admin Content Oversight.
- */
 export async function logContentChange({
   entityType = "recipe",
   entityId,
@@ -181,16 +174,10 @@ function buildRecipeDiff(prev, next) {
   return diffs;
 }
 
-/**
- * US-04 & US-16: Realtime subscription to centralized Firebase recipe database.
- */
 export function subscribeRecipes(onData, { includeDrafts = false, onError } = {}) {
   if (!db) {
     const timer = setTimeout(() => {
       onData([]);
-      if (typeof onError === "function") {
-        onError(new Error("Offline starter catalog active (configure web/.env for live Firebase sync)."));
-      }
     }, 0);
     return () => clearTimeout(timer);
   }
@@ -199,9 +186,6 @@ export function subscribeRecipes(onData, { includeDrafts = false, onError } = {}
   const fallbackTimer = setTimeout(() => {
     if (!settled) {
       onData([]);
-      if (typeof onError === "function") {
-        onError(new Error("Connecting to live database — showing starter Filipino recipe catalog."));
-      }
     }
   }, 2500);
 
@@ -229,9 +213,6 @@ export function subscribeRecipes(onData, { includeDrafts = false, onError } = {}
   };
 }
 
-/**
- * US-16: Create a new recipe (as draft or published) and log change for US-26.
- */
 export async function createRecipe(recipeInput, adminContext) {
   const status = recipeInput.status === "published" ? "published" : "draft";
   const validation = validateRecipeData(recipeInput, { forPublish: status === "published" });
@@ -306,9 +287,6 @@ export async function createRecipe(recipeInput, adminContext) {
   return payload;
 }
 
-/**
- * US-16: Update an existing recipe or its publication status and log change for US-26.
- */
 export async function updateRecipe(recipeId, recipeInput, previousRecipe, adminContext) {
   if (!recipeId) throw new Error("Recipe ID is required.");
   const status = recipeInput.status === "published" ? "published" : "draft";
@@ -384,9 +362,6 @@ export async function updateRecipe(recipeId, recipeInput, previousRecipe, adminC
   return { id: recipeId, ...updates };
 }
 
-/**
- * US-16: Delete an existing recipe and log removal for US-26.
- */
 export async function deleteRecipe(recipe, adminContext) {
   if (!recipe?.id) throw new Error("Recipe ID is required.");
   await remove(ref(db, `recipes/${recipe.id}`));
@@ -405,21 +380,31 @@ export async function deleteRecipe(recipe, adminContext) {
   });
 }
 
-/**
- * US-16: One-click idempotent seed of 18 curated Filipino starter recipes into Firebase RTDB.
- */
 export async function seedStarterRecipes(adminContext) {
   const snapshot = await get(ref(db, "recipes"));
   const existing = snapshot.exists() ? snapshot.val() : {};
 
   let seededCount = 0;
   for (const recipe of STARTER_RECIPES) {
-    if (!existing[recipe.id]) {
+    const current = existing[recipe.id];
+    if (!current) {
       await set(ref(db, `recipes/${recipe.id}`), {
         ...recipe,
         createdBy: adminContext?.uid || "",
         createdByName: adminContext?.displayName || adminContext?.email || "Administrator",
         createdAt: serverTimestamp(),
+        updatedBy: adminContext?.uid || "",
+        updatedByName: adminContext?.displayName || adminContext?.email || "Administrator",
+        updatedAt: serverTimestamp(),
+      });
+      seededCount++;
+    } else if (
+      !current.imageUrl ||
+      String(current.imageUrl).includes("upload.wikimedia.org")
+    ) {
+      await update(ref(db, `recipes/${recipe.id}`), {
+        imageUrl: recipe.imageUrl,
+        imageFallbackUrl: recipe.imageFallbackUrl || "",
         updatedBy: adminContext?.uid || "",
         updatedByName: adminContext?.displayName || adminContext?.email || "Administrator",
         updatedAt: serverTimestamp(),
@@ -432,10 +417,10 @@ export async function seedStarterRecipes(adminContext) {
     await logContentChange({
       entityType: "recipe",
       entityId: "starter-catalog",
-      entityTitle: `Filipino Starter Catalog (${seededCount} recipes)`,
+      entityTitle: `Filipino Recipe Catalog (${seededCount} recipes)`,
       action: "seeded",
-      summary: `Seeded ${seededCount} curated Filipino starter recipes into the centralized recipe database.`,
-      changes: [{ field: "Recipes Added", before: "0", after: `${seededCount} published recipes` }],
+      summary: `Seeded ${seededCount} Filipino recipes into the centralized recipe database.`,
+      changes: [{ field: "Recipes Updated", before: "0", after: `${seededCount} published recipes` }],
       adminContext,
     });
   }
@@ -443,9 +428,6 @@ export async function seedStarterRecipes(adminContext) {
   return { seeded: seededCount > 0, count: seededCount };
 }
 
-/**
- * US-26: Subscribe to administrative content change logs (strictly Super Admin only).
- */
 export function subscribeContentChangeLogs(role, onData, onError) {
   if (role !== "super_admin") {
     if (typeof onError === "function") {
@@ -477,9 +459,6 @@ export function subscribeContentChangeLogs(role, onData, onError) {
   );
 }
 
-/**
- * Computes a profile-alignment match score (0–100) for a recipe based on a user's US-03 onboarding profile.
- */
 export function scoreRecipeForUser(recipe, onboarding) {
   if (!onboarding || !recipe) return { score: 0, reasons: [] };
   let score = 50;
@@ -533,10 +512,6 @@ export function scoreRecipeForUser(recipe, onboarding) {
   };
 }
 
-/**
- * Subscribe to the signed-in user's saved recipes map (`users/{uid}/savedRecipes`).
- * Shared across Web and Mobile for real-time bookmark sync.
- */
 export function subscribeSavedRecipes(uid, onData) {
   if (!uid) {
     onData({});
@@ -554,9 +529,6 @@ export function subscribeSavedRecipes(uid, onData) {
   );
 }
 
-/**
- * Toggle bookmark status for a recipe in the user's Saved Recipes list.
- */
 export async function toggleSavedRecipe(uid, recipe, isCurrentlySaved, collectionId = "favorites") {
   if (!uid || !recipe?.id) throw new Error("Sign in to save recipes.");
   const itemRef = ref(db, `users/${uid}/savedRecipes/${recipe.id}`);
@@ -576,9 +548,6 @@ export async function toggleSavedRecipe(uid, recipe, isCurrentlySaved, collectio
   return true;
 }
 
-/**
- * Move an already-saved recipe (or save a new one) into a specific collection.
- */
 export async function assignRecipeToCollection(uid, recipe, collectionId) {
   if (!uid || !recipe?.id) throw new Error("Sign in to organize collections.");
   const itemRef = ref(db, `users/${uid}/savedRecipes/${recipe.id}`);
@@ -593,9 +562,6 @@ export async function assignRecipeToCollection(uid, recipe, collectionId) {
   });
 }
 
-/**
- * Subscribe to the user's custom recipe collections (`users/{uid}/collections`).
- */
 export function subscribeUserCollections(uid, onData) {
   if (!uid) {
     onData([]);
@@ -620,9 +586,6 @@ export function subscribeUserCollections(uid, onData) {
   );
 }
 
-/**
- * Create a new custom collection (e.g., "Weeknight Ulam", "Healthy Picks").
- */
 export async function createUserCollection(uid, name, description = "") {
   if (!uid) throw new Error("Sign in to create collections.");
   const trimmed = String(name || "").trim();
@@ -640,9 +603,6 @@ export async function createUserCollection(uid, name, description = "") {
   return payload;
 }
 
-/**
- * Delete a custom collection and safely re-assign its recipes back to "favorites".
- */
 export async function deleteUserCollection(uid, collectionId, savedRecipesMap = {}) {
   if (!uid || !collectionId) return;
   const affected = Object.entries(savedRecipesMap || {}).filter(

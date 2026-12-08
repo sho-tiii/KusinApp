@@ -2,11 +2,6 @@ import { useRef } from "react";
 import { createPortal } from "react-dom";
 import useModalFocusTrap from "../../hooks/useModalFocusTrap";
 
-/**
- * Reusable Confirmation Modal styled to match the unified KusinApp warm kitchen palette.
- * - Traps focus, restores trigger focus on close, and closes on Escape (unless loading).
- * - Focuses the safe Cancel button first on destructive (`variant="danger"`) confirmations.
- */
 export default function ConfirmationModal({
   isOpen,
   onClose,
