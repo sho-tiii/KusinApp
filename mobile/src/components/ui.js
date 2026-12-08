@@ -505,6 +505,128 @@ export function Icon({ name, size = 18, color = colors.ink, style }) {
     );
   }
 
+  // Home icon (house outline)
+  if (name === "home") {
+    return (
+      <View style={[{ width: size, height: size, alignItems: "center", justifyContent: "center" }, style]}>
+        <View
+          style={{
+            width: Math.round(size * 0.62),
+            height: Math.round(size * 0.62),
+            borderTopWidth: 1.9,
+            borderLeftWidth: 1.9,
+            borderColor: color,
+            transform: [{ rotate: "45deg" }, { translateY: Math.round(size * 0.14) }],
+          }}
+        />
+        <View
+          style={{
+            width: Math.round(size * 0.68),
+            height: Math.round(size * 0.44),
+            borderWidth: 1.8,
+            borderTopWidth: 0,
+            borderColor: color,
+            borderBottomLeftRadius: 2,
+            borderBottomRightRadius: 2,
+            marginTop: -Math.round(size * 0.18),
+          }}
+        />
+      </View>
+    );
+  }
+
+  // Open Recipe Book icon
+  if (name === "book") {
+    return (
+      <View style={[{ width: size, height: Math.round(size * 0.82), flexDirection: "row", alignItems: "center", justifyContent: "center" }, style]}>
+        <View
+          style={{
+            flex: 1,
+            height: "100%",
+            borderWidth: 1.7,
+            borderRightWidth: 0.9,
+            borderColor: color,
+            borderTopLeftRadius: 3,
+            borderBottomLeftRadius: 3,
+          }}
+        />
+        <View
+          style={{
+            flex: 1,
+            height: "100%",
+            borderWidth: 1.7,
+            borderLeftWidth: 0.9,
+            borderColor: color,
+            borderTopRightRadius: 3,
+            borderBottomRightRadius: 3,
+          }}
+        />
+      </View>
+    );
+  }
+
+  // Magnifying glass Search icon
+  if (name === "search") {
+    const circle = Math.round(size * 0.66);
+    return (
+      <View style={[{ width: size, height: size, alignItems: "center", justifyContent: "center" }, style]}>
+        <View
+          style={{
+            width: circle,
+            height: circle,
+            borderRadius: circle,
+            borderWidth: 1.8,
+            borderColor: color,
+            position: "absolute",
+            top: 1,
+            left: 1,
+          }}
+        />
+        <View
+          style={{
+            width: Math.round(size * 0.36),
+            height: 2,
+            backgroundColor: color,
+            borderRadius: 1,
+            position: "absolute",
+            bottom: 3,
+            right: 1,
+            transform: [{ rotate: "45deg" }],
+          }}
+        />
+      </View>
+    );
+  }
+
+  // 2x2 Grid toggle icon
+  if (name === "grid") {
+    const cell = Math.max(5, Math.round(size * 0.36));
+    return (
+      <View style={[{ width: size, height: size, flexDirection: "row", flexWrap: "wrap", gap: 3, alignItems: "center", justifyContent: "center" }, style]}>
+        {[0, 1, 2, 3].map((k) => (
+          <View
+            key={k}
+            style={{ width: cell, height: cell, borderRadius: 2, borderWidth: 1.6, borderColor: color }}
+          />
+        ))}
+      </View>
+    );
+  }
+
+  // Compact List toggle icon
+  if (name === "list") {
+    return (
+      <View style={[{ width: size, height: size, justifyContent: "space-around", paddingVertical: 2 }, style]}>
+        {[0, 1, 2].map((k) => (
+          <View key={k} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+            <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: color }} />
+            <View style={{ flex: 1, height: 1.8, borderRadius: 1, backgroundColor: color }} />
+          </View>
+        ))}
+      </View>
+    );
+  }
+
   return (
     <Text style={[{ fontSize: size, fontWeight: "700", color }, style]}>
       •
