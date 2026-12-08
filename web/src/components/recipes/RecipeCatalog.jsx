@@ -7,6 +7,7 @@ import {
   STARTER_RECIPES,
 } from "../../data/starterRecipes";
 import { subscribeRecipes } from "../../services/recipeService";
+import useModalFocusTrap from "../../hooks/useModalFocusTrap";
 import RecipeCover from "./RecipeCover";
 
 const SHORT_DIFFICULTY = {
@@ -15,45 +16,29 @@ const SHORT_DIFFICULTY = {
   advanced: "Hard",
 };
 
-const PAGE_SIZE = 9;
+const PAGE_SIZE = 24;
 
-function getHeritageLabel(region = "") {
-  const r = region.toLowerCase();
-  if (r.includes("ilocano")) return "Ilocos Heritage";
-  if (r.includes("bicol")) return "Bicol Region";
-  if (r.includes("visayan")) return "Visayan Specialty";
-  if (r.includes("kapampangan")) return "Pampanga Heritage";
-  if (r.includes("mindanao")) return "Mindanao Heritage";
-  if (r.includes("central luzon")) return "Central Luzon";
-  return "Luzon Heritage";
-}
-
-function getUtilityBadge(recipe) {
-  const tags = recipe?.dietaryTags || [];
-  const perServing = Math.round(
-    (Number(recipe?.estimatedCostPhp) || 0) / Math.max(1, Number(recipe?.servings) || 2)
+function getPerServingCost(recipe) {
+  return Math.max(
+    15,
+    Math.round((Number(recipe?.estimatedCostPhp) || 0) / Math.max(1, Number(recipe?.servings) || 2))
   );
-  if (perServing <= 55 || tags.includes("Budget Friendly")) return "Tipid";
-  if (tags.includes("High Protein")) return "High Protein";
-  if (tags.includes("Vegetarian")) return "Vegetarian";
-  if (tags.includes("Low Calorie")) return "Light";
-  return recipe?.cookingMethod?.split(" / ")[0] || "Lutong Bahay";
 }
 
 function FilterAccordion({ title, defaultOpen = false, activeCount = 0, children }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="border-b border-[#EAE4D8] last:border-b-0 py-3">
+    <div className="border-b border-[#EAE4D8] last:border-b-0 py-2">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between gap-2 text-left text-xs font-bold text-[#1C1917] hover:text-[#B45309] transition-colors bg-transparent border-0 p-0 cursor-pointer"
+        className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left text-xs font-bold text-[#1C1917] hover:text-[#B45309] transition-colors bg-transparent border-0 px-0 py-1 cursor-pointer"
       >
-        <span className="flex items-center gap-1.5">
-          {title}
+        <span className="flex items-center gap-2">
+          <span>{title}</span>
           {activeCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] text-[10px] font-bold tabular-nums">
+            <span className="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] text-xs font-bold tabular-nums">
               {activeCount}
             </span>
           )}
@@ -71,14 +56,14 @@ function FilterAccordion({ title, defaultOpen = false, activeCount = 0, children
           <polyline points="6 9 12 15 18 9" />
         </svg>
       </button>
-      {open && <div className="mt-2.5 space-y-1 motion-panel">{children}</div>}
+      {open && <div className="pb-2 space-y-1 motion-panel">{children}</div>}
     </div>
   );
 }
 
 /**
  * Filipino Recipe Catalog with strict allergy/comorbidity filtering,
- * dismissible active filter chips, quick-save hearts, and accessible stretched-link cards.
+ * responsive mobile filter drawer, live non-empty facet counts, and clean photo-first cards.
  */
 export default function RecipeCatalog({
   userProfile,
@@ -94,6 +79,7 @@ export default function RecipeCatalog({
   const [localRecipes, setLocalRecipes] = useState([]);
   const [localLoading, setLocalLoading] = useState(providedRecipes === null);
   const [localError, setLocalError] = useState("");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const [searchInput, setSearchInput] = useState(() => initialPreset?.search ?? "");
   const [search, setSearch] = useState(() => initialPreset?.search ?? "");
@@ -120,6 +106,11 @@ export default function RecipeCatalog({
   const [page, setPage] = useState(1);
 
   const onboarding = userProfile?.onboarding || null;
+
+  const mobileDrawerRef = useModalFocusTrap({
+    isOpen: mobileFiltersOpen,
+    onClose: () => setMobileFiltersOpen(false),
+  });
 
   useEffect(() => {
     if (providedRecipes !== null) return undefined;
@@ -150,6 +141,69 @@ export default function RecipeCatalog({
       : usingStarterFallback
       ? STARTER_RECIPES
       : localRecipes;
+
+  // Live facet counts so zero-match dead options are hidden unless explicitly selected
+  const facetCounts = useMemo(() => {
+    const mealCounts = {};
+    const regionCounts = {};
+    const budgetCounts = { tipid: 0, standard: 0, fiesta: 0 };
+    const dietaryCounts = {};
+    const comorbidityCounts = {};
+
+    sourceRecipes.forEach((r) => {
+      if (r.mealType) mealCounts[r.mealType] = (mealCounts[r.mealType] || 0) + 1;
+      if (r.region) regionCounts[r.region] = (regionCounts[r.region] || 0) + 1;
+
+      const perPax = getPerServingCost(r);
+      if (perPax <= 65) budgetCounts.tipid += 1;
+      else if (perPax <= 115) budgetCounts.standard += 1;
+      else budgetCounts.fiesta += 1;
+
+      (r.dietaryTags || []).forEach((tag) => {
+        dietaryCounts[tag] = (dietaryCounts[tag] || 0) + 1;
+      });
+      (r.comorbidityFriendly || []).forEach((cid) => {
+        comorbidityCounts[cid] = (comorbidityCounts[cid] || 0) + 1;
+      });
+    });
+
+    return { mealCounts, regionCounts, budgetCounts, dietaryCounts, comorbidityCounts };
+  }, [sourceRecipes]);
+
+  const visibleMealTypes = useMemo(
+    () => MEAL_TYPES.filter((m) => (facetCounts.mealCounts[m] || 0) > 0 || mealType === m),
+    [facetCounts.mealCounts, mealType]
+  );
+
+  const visibleRegions = useMemo(
+    () => RECIPE_REGIONS.filter((r) => (facetCounts.regionCounts[r] || 0) > 0 || region === r),
+    [facetCounts.regionCounts, region]
+  );
+
+  const visibleBudgetOptions = useMemo(() => {
+    const defs = [
+      { id: "tipid", label: "Tipid (≤ ₱65/pax)", count: facetCounts.budgetCounts.tipid },
+      { id: "standard", label: "Standard (₱66–₱115)", count: facetCounts.budgetCounts.standard },
+      { id: "fiesta", label: "Fiesta (₱115+)", count: facetCounts.budgetCounts.fiesta },
+    ];
+    return defs.filter((b) => b.count > 0 || budgetTier === b.id);
+  }, [facetCounts.budgetCounts, budgetTier]);
+
+  const visibleComorbidities = useMemo(
+    () =>
+      COMORBIDITY_OPTIONS.filter(
+        (c) => (facetCounts.comorbidityCounts[c.id] || 0) > 0 || selectedComorbidity === c.id
+      ),
+    [facetCounts.comorbidityCounts, selectedComorbidity]
+  );
+
+  const visibleDietaryTags = useMemo(
+    () =>
+      DIETARY_TAGS.filter(
+        (tag) => (facetCounts.dietaryCounts[tag] || 0) > 0 || selectedDietary.includes(tag)
+      ),
+    [facetCounts.dietaryCounts, selectedDietary]
+  );
 
   const toggleDietary = (tag) => {
     setPage(1);
@@ -337,13 +391,11 @@ export default function RecipeCatalog({
             score += 20;
           }
         }
-        return { ...r, _matchScore: Math.min(100, score) };
+        return { ...r, _matchScore: Math.min(100, score), _perServingCost: getPerServingCost(r) };
       })
       .filter((r) => {
         const totalMins = (Number(r.prepTimeMins) || 0) + (Number(r.cookTimeMins) || 0);
-        const perServingCost = Math.round(
-          (Number(r.estimatedCostPhp) || 0) / Math.max(1, Number(r.servings) || 2)
-        );
+        const perServingCost = r._perServingCost;
         if (q) {
           const hay = [
             r.title,
@@ -365,7 +417,9 @@ export default function RecipeCatalog({
         if (cookingMethod !== "All" && r.cookingMethod !== cookingMethod) return false;
         if (maxTime !== "All" && totalMins > Number(maxTime)) return false;
         if (budgetTier === "tipid" && perServingCost > 65) return false;
-        if (budgetTier === "standard" && (perServingCost <= 65 || perServingCost > 115)) return false;
+        if (budgetTier === "standard" && (perServingCost <= 65 || perServingCost > 115)) {
+          return false;
+        }
         if (budgetTier === "fiesta" && perServingCost <= 115) return false;
         if (
           selectedDietary.length > 0 &&
@@ -382,7 +436,7 @@ export default function RecipeCatalog({
         if (maxCalories !== "All" && Number(r.caloriesPerServing) > Number(maxCalories)) {
           return false;
         }
-        // P0 Safety Fix: Enforce ALL user comorbidities AND ALL user dietary/allergy restrictions
+        // Strict food safety: enforce ALL user comorbidities and ALL dietary/allergy restrictions
         if (matchMyProfile && onboarding) {
           if (
             userConditions.length > 0 &&
@@ -405,7 +459,7 @@ export default function RecipeCatalog({
         return (Number(a.caloriesPerServing) || 0) - (Number(b.caloriesPerServing) || 0);
       }
       if (sortBy === "budget") {
-        return (Number(a.estimatedCostPhp) || 0) - (Number(b.estimatedCostPhp) || 0);
+        return a._perServingCost - b._perServingCost;
       }
       if (sortBy === "fastest") {
         const at = (Number(a.prepTimeMins) || 0) + (Number(a.cookTimeMins) || 0);
@@ -443,6 +497,13 @@ export default function RecipeCatalog({
     safePage * PAGE_SIZE
   );
 
+  const handlePageChange = (nextPage) => {
+    setPage(nextPage);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  };
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setSearch(searchInput);
@@ -458,23 +519,223 @@ export default function RecipeCatalog({
     return [...diets, ...conds];
   }, [onboarding]);
 
+  const renderFilterGroups = (idPrefix) => (
+    <>
+      {onboarding && (
+        <div className="py-3 border-b border-[#EAE4D8]">
+          <label className="flex items-center justify-between gap-2 min-h-[36px] cursor-pointer">
+            <span className="text-xs font-bold text-emerald-800">Match My Health Profile</span>
+            <input
+              type="checkbox"
+              checked={matchMyProfile}
+              onChange={(e) => {
+                setMatchMyProfile(e.target.checked);
+                setPage(1);
+              }}
+              className="w-5 h-5 accent-emerald-700 cursor-pointer shrink-0"
+            />
+          </label>
+          <p className="mt-1 text-xs text-[#57534E] leading-snug">
+            {matchMyProfile && profileRestrictionsSummary.length > 0
+              ? `Enforcing: ${profileRestrictionsSummary.join(", ")}`
+              : "Hides dishes that conflict with your dietary and health needs."}
+          </p>
+        </div>
+      )}
+
+      <FilterAccordion title="Meal Type" defaultOpen activeCount={mealType !== "All" ? 1 : 0}>
+        <button
+          type="button"
+          aria-pressed={mealType === "All"}
+          onClick={() => {
+            setMealType("All");
+            setPage(1);
+          }}
+          className={`w-full min-h-[40px] flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer border-0 ${
+            mealType === "All"
+              ? "bg-[#FEF3C7] text-[#92400E] font-bold"
+              : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+          }`}
+        >
+          <span>All Meal Types</span>
+          <span className="tabular-nums">{sourceRecipes.length}</span>
+        </button>
+        {visibleMealTypes.map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={mealType === m}
+            onClick={() => {
+              setMealType(m);
+              setPage(1);
+            }}
+            className={`w-full min-h-[40px] flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer border-0 ${
+              mealType === m
+                ? "bg-[#FEF3C7] text-[#92400E] font-bold"
+                : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+            }`}
+          >
+            <span>{m}</span>
+            <span className="tabular-nums">{facetCounts.mealCounts[m] || 0}</span>
+          </button>
+        ))}
+      </FilterAccordion>
+
+      <FilterAccordion
+        title="Budget per Serving"
+        defaultOpen
+        activeCount={budgetTier !== "All" ? 1 : 0}
+      >
+        <button
+          type="button"
+          aria-pressed={budgetTier === "All"}
+          onClick={() => {
+            setBudgetTier("All");
+            setPage(1);
+          }}
+          className={`w-full min-h-[40px] flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer border-0 ${
+            budgetTier === "All"
+              ? "bg-[#FEF3C7] text-[#92400E] font-bold"
+              : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+          }`}
+        >
+          <span>All Budgets</span>
+          <span className="tabular-nums">{sourceRecipes.length}</span>
+        </button>
+        {visibleBudgetOptions.map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            aria-pressed={budgetTier === opt.id}
+            onClick={() => {
+              setBudgetTier(opt.id);
+              setPage(1);
+            }}
+            className={`w-full min-h-[40px] flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer border-0 ${
+              budgetTier === opt.id
+                ? "bg-[#FEF3C7] text-[#92400E] font-bold"
+                : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+            }`}
+          >
+            <span>{opt.label}</span>
+            <span className="tabular-nums">{opt.count}</span>
+          </button>
+        ))}
+      </FilterAccordion>
+
+      <FilterAccordion
+        title="Region"
+        defaultOpen={region !== "All"}
+        activeCount={region !== "All" ? 1 : 0}
+      >
+        <button
+          type="button"
+          aria-pressed={region === "All"}
+          onClick={() => {
+            setRegion("All");
+            setPage(1);
+          }}
+          className={`w-full min-h-[40px] flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer border-0 ${
+            region === "All"
+              ? "bg-[#FEF3C7] text-[#92400E] font-bold"
+              : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+          }`}
+        >
+          <span>All Regions</span>
+          <span className="tabular-nums">{sourceRecipes.length}</span>
+        </button>
+        {visibleRegions.map((r) => (
+          <button
+            key={r}
+            type="button"
+            aria-pressed={region === r}
+            onClick={() => {
+              setRegion(r);
+              setPage(1);
+            }}
+            className={`w-full min-h-[40px] flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer border-0 text-left ${
+              region === r
+                ? "bg-[#FEF3C7] text-[#92400E] font-bold"
+                : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+            }`}
+          >
+            <span className="truncate">{r}</span>
+            <span className="tabular-nums shrink-0">
+              {facetCounts.regionCounts[r] || 0}
+            </span>
+          </button>
+        ))}
+      </FilterAccordion>
+
+      <FilterAccordion
+        title="Health & Diet"
+        defaultOpen={selectedDietary.length > 0 || selectedComorbidity !== "All"}
+        activeCount={selectedDietary.length + (selectedComorbidity !== "All" ? 1 : 0)}
+      >
+        <div className="space-y-3">
+          <div>
+            <label htmlFor={`${idPrefix}-health-select`} className="sr-only">
+              Filter by health need
+            </label>
+            <select
+              id={`${idPrefix}-health-select`}
+              value={selectedComorbidity}
+              onChange={(e) => {
+                setSelectedComorbidity(e.target.value);
+                setPage(1);
+              }}
+              className="w-full h-11 px-3 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B]"
+            >
+              <option value="All">Any Health Need</option>
+              {visibleComorbidities.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label.split(" (")[0]} ({facetCounts.comorbidityCounts[c.id] || 0})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {visibleDietaryTags.map((tag) => {
+              const active = selectedDietary.includes(tag);
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleDietary(tag)}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                    active
+                      ? "bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]"
+                      : "bg-white border-[#EAE4D8] text-[#57534E] hover:border-[#D6CEC0]"
+                  }`}
+                >
+                  {tag}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </FilterAccordion>
+    </>
+  );
+
   return (
-    <div className="w-full max-w-[1160px] mx-auto px-4 sm:px-8 pt-10 pb-16">
+    <div className="w-full max-w-[1160px] mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-16">
       {/* Centered Hero Header + Pill Search */}
-      <div className="text-center max-w-[640px] mx-auto mb-10">
+      <div className="text-center max-w-[640px] mx-auto mb-8 sm:mb-10">
         <h1 className="text-3xl sm:text-[42px] font-display font-bold text-[#1C1917] tracking-[-0.025em] leading-tight">
           Explore Authentic Filipino <span className="text-[#B45309]">Recipes</span>
         </h1>
         <p className="mt-2.5 text-sm text-[#57534E] leading-relaxed">
-          Discover heirloom dishes, regional specialties, and weeknight favorites curated for
-          everyday Filipino kitchens.
+          Heirloom dishes, regional specialties, and weeknight favorites curated for everyday
+          Filipino kitchens.
         </p>
 
         <form
           onSubmit={handleSearchSubmit}
           role="search"
           aria-label="Search Filipino recipes"
-          className="mt-6 flex items-center gap-2 bg-white rounded-full p-1.5 pl-5 border border-[#EAE4D8] shadow-sm focus-within:border-[#F59E0B] focus-within:shadow-amber-ring transition-[border-color,box-shadow]"
+          className="mt-5 flex items-center gap-2 bg-white rounded-full p-1.5 pl-4 sm:pl-5 border border-[#EAE4D8] shadow-sm focus-within:border-[#F59E0B] focus-within:shadow-amber-ring transition-[border-color,box-shadow]"
         >
           <svg
             width="16"
@@ -498,12 +759,12 @@ export default function RecipeCatalog({
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search by recipe, region, or ingredient — try Adobo, Kinilaw..."
-            className="flex-1 min-w-0 h-9 bg-transparent text-sm text-[#1C1917] placeholder:text-[#78716C] outline-none"
+            placeholder="Search Adobo, Bangus, Sinigang, or Bicol..."
+            className="flex-1 min-w-0 h-11 bg-transparent text-sm text-[#1C1917] placeholder:text-[#57534E] outline-none"
           />
           <button
             type="submit"
-            className="h-9 px-5 rounded-full btn-amber text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+            className="h-11 px-5 rounded-full btn-amber text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
             <span>Search</span>
             <span aria-hidden="true">→</span>
@@ -511,11 +772,11 @@ export default function RecipeCatalog({
         </form>
       </div>
 
-      {/* 2-Column Layout: Left Accordion Sidebar + Right 3-Col Grid */}
+      {/* 2-Column Layout: Desktop Sidebar + Main Catalog Grid */}
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         <aside
           aria-label="Recipe filters"
-          className="w-full lg:w-[248px] shrink-0 bg-white border border-[#EAE4D8] rounded-[20px] p-4 shadow-sm"
+          className="hidden lg:block w-[256px] shrink-0 bg-white border border-[#EAE4D8] rounded-[20px] p-4 shadow-sm"
         >
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EAE4D8]">
             <div className="flex items-center gap-2 text-xs font-bold text-[#1C1917]">
@@ -538,296 +799,98 @@ export default function RecipeCatalog({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 p-1 cursor-pointer"
               >
                 Reset ({activeFilterCount})
               </button>
             )}
           </div>
 
-          {onboarding && (
-            <div className="py-3 border-b border-[#EAE4D8]">
-              <label className="flex items-center justify-between gap-2 cursor-pointer">
-                <span className="text-xs font-bold text-emerald-800">Match My Health Profile</span>
-                <input
-                  type="checkbox"
-                  checked={matchMyProfile}
-                  onChange={(e) => {
-                    setMatchMyProfile(e.target.checked);
-                    setPage(1);
-                  }}
-                  className="w-4 h-4 accent-emerald-700 cursor-pointer"
-                />
-              </label>
-              {matchMyProfile && profileRestrictionsSummary.length > 0 && (
-                <p className="mt-1.5 text-[11px] text-emerald-800 leading-snug">
-                  Enforcing: {profileRestrictionsSummary.join(", ")}
-                </p>
-              )}
-            </div>
-          )}
-
-          <FilterAccordion title="Region" defaultOpen activeCount={region !== "All" ? 1 : 0}>
-            {["All", ...RECIPE_REGIONS].map((r) => (
-              <button
-                key={r}
-                type="button"
-                aria-pressed={region === r}
-                onClick={() => {
-                  setRegion(r);
-                  setPage(1);
-                }}
-                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer border-0 ${
-                  region === r
-                    ? "bg-[#FEF3C7] text-[#92400E] font-bold"
-                    : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
-                }`}
-              >
-                {r === "All" ? "All Regions" : r}
-              </button>
-            ))}
-          </FilterAccordion>
-
-          <FilterAccordion title="Meal Type" defaultOpen activeCount={mealType !== "All" ? 1 : 0}>
-            {["All", ...MEAL_TYPES].map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={mealType === m}
-                onClick={() => {
-                  setMealType(m);
-                  setPage(1);
-                }}
-                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer border-0 ${
-                  mealType === m
-                    ? "bg-[#FEF3C7] text-[#92400E] font-bold"
-                    : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
-                }`}
-              >
-                {m === "All" ? "All Meal Types" : m}
-              </button>
-            ))}
-          </FilterAccordion>
-
-          <FilterAccordion
-            title="Prep & Cooking Time"
-            defaultOpen={maxTime !== "All"}
-            activeCount={maxTime !== "All" ? 1 : 0}
-          >
-            {[
-              ["All", "Any Duration"],
-              ["25", "Under 25 mins"],
-              ["30", "30 mins or less"],
-              ["45", "Under 45 mins"],
-              ["60", "Under 1 hour"],
-            ].map(([val, lbl]) => (
-              <button
-                key={val}
-                type="button"
-                aria-pressed={maxTime === val}
-                onClick={() => {
-                  setMaxTime(val);
-                  setPage(1);
-                }}
-                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer border-0 ${
-                  maxTime === val
-                    ? "bg-[#FEF3C7] text-[#92400E] font-bold"
-                    : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
-          </FilterAccordion>
-
-          <FilterAccordion
-            title="Budget per Serving"
-            defaultOpen={budgetTier !== "All"}
-            activeCount={budgetTier !== "All" ? 1 : 0}
-          >
-            {[
-              ["All", "All Budgets"],
-              ["tipid", "Tipid (≤ ₱65/serving)"],
-              ["standard", "Standard (₱66–₱115)"],
-              ["fiesta", "Fiesta / Special (₱115+)"],
-            ].map(([val, lbl]) => (
-              <button
-                key={val}
-                type="button"
-                aria-pressed={budgetTier === val}
-                onClick={() => {
-                  setBudgetTier(val);
-                  setPage(1);
-                }}
-                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer border-0 ${
-                  budgetTier === val
-                    ? "bg-[#FEF3C7] text-[#92400E] font-bold"
-                    : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
-          </FilterAccordion>
-
-          <FilterAccordion
-            title="Calories"
-            defaultOpen={maxCalories !== "All"}
-            activeCount={maxCalories !== "All" ? 1 : 0}
-          >
-            {[
-              ["All", "Any Calories"],
-              ["250", "Under 250 kcal"],
-              ["350", "Under 350 kcal"],
-              ["450", "Under 450 kcal"],
-            ].map(([val, lbl]) => (
-              <button
-                key={val}
-                type="button"
-                aria-pressed={maxCalories === val}
-                onClick={() => {
-                  setMaxCalories(val);
-                  setPage(1);
-                }}
-                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer border-0 ${
-                  maxCalories === val
-                    ? "bg-[#FEF3C7] text-[#92400E] font-bold"
-                    : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
-          </FilterAccordion>
-
-          <FilterAccordion
-            title="Difficulty"
-            defaultOpen={difficulty !== "All"}
-            activeCount={difficulty !== "All" ? 1 : 0}
-          >
-            {[
-              ["All", "Any Difficulty"],
-              ["beginner", "Easy"],
-              ["intermediate", "Medium"],
-              ["advanced", "Hard"],
-            ].map(([val, lbl]) => (
-              <button
-                key={val}
-                type="button"
-                aria-pressed={difficulty === val}
-                onClick={() => {
-                  setDifficulty(val);
-                  setPage(1);
-                }}
-                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer border-0 ${
-                  difficulty === val
-                    ? "bg-[#FEF3C7] text-[#92400E] font-bold"
-                    : "bg-transparent text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
-          </FilterAccordion>
-
-          <FilterAccordion
-            title="Dietary & Health"
-            defaultOpen={selectedDietary.length > 0 || selectedComorbidity !== "All"}
-            activeCount={selectedDietary.length + (selectedComorbidity !== "All" ? 1 : 0)}
-          >
-            <div className="space-y-2.5">
-              <div>
-                <label htmlFor="catalog-health-select" className="sr-only">
-                  Filter by health condition
-                </label>
-                <select
-                  id="catalog-health-select"
-                  value={selectedComorbidity}
-                  onChange={(e) => {
-                    setSelectedComorbidity(e.target.value);
-                    setPage(1);
-                  }}
-                  className="w-full h-9 px-2.5 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B]"
-                >
-                  <option value="All">Any Health Condition</option>
-                  {COMORBIDITY_OPTIONS.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label.split(" (")[0]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {DIETARY_TAGS.map((tag) => {
-                  const active = selectedDietary.includes(tag);
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleDietary(tag)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
-                        active
-                          ? "bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]"
-                          : "bg-white border-[#EAE4D8] text-[#57534E] hover:border-[#D6CEC0]"
-                      }`}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </FilterAccordion>
+          {renderFilterGroups("desktop-catalog")}
         </aside>
 
         {/* Right Main Catalog Area */}
         <div className="flex-1 min-w-0 w-full">
-          {/* Top Bar */}
+          {/* Top Bar: Heading + Mobile Filter Trigger + Sort */}
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div className="text-xs font-medium text-[#57534E]">
-              Filipino recipes to explore{" "}
-              <span className="font-bold text-[#1C1917] tabular-nums">
-                ({filteredRecipes.length})
-              </span>
+            <div>
+              <h2 className="text-sm font-semibold text-[#57534E]">
+                Filipino recipes to explore{" "}
+                <span className="font-bold text-[#1C1917] tabular-nums">
+                  ({filteredRecipes.length})
+                </span>
+              </h2>
+              {sortBy === "recommended" && onboarding && (
+                <p className="mt-0.5 text-xs text-[#57534E]">
+                  Ordered by your cooking skill, methods, and health profile.
+                </p>
+              )}
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#EAE4D8] text-xs">
-              <label htmlFor="catalog-sort-select" className="text-[#57534E]">
-                Sort by:
-              </label>
-              <select
-                id="catalog-sort-select"
-                value={sortBy}
-                onChange={(e) => {
-                  setSortBy(e.target.value);
-                  setPage(1);
-                }}
-                className="bg-transparent font-bold text-[#1C1917] outline-none cursor-pointer"
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(true)}
+                className="lg:hidden h-11 px-4 rounded-xl bg-white border border-[#D6CEC0] hover:border-[#F59E0B] text-xs font-bold text-[#1C1917] inline-flex items-center gap-2 cursor-pointer shrink-0"
               >
-                <option value="featured">Featured</option>
-                <option value="fastest">Quickest First</option>
-                <option value="budget">Budget Friendly</option>
-                <option value="calories_asc">Lowest Calories</option>
-                {onboarding && <option value="recommended">Best Match</option>}
-              </select>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  aria-hidden="true"
+                >
+                  <line x1="4" y1="6" x2="20" y2="6" />
+                  <line x1="7" y1="12" x2="17" y2="12" />
+                  <line x1="10" y1="18" x2="14" y2="18" />
+                </svg>
+                <span>Filters</span>
+                {activeFilterCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] text-xs font-bold tabular-nums">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+
+              <div className="flex-1 sm:flex-initial h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-white border border-[#EAE4D8] text-xs">
+                <label htmlFor="catalog-sort-select" className="text-[#57534E] shrink-0">
+                  Sort by:
+                </label>
+                <select
+                  id="catalog-sort-select"
+                  value={sortBy}
+                  onChange={(e) => {
+                    setSortBy(e.target.value);
+                    setPage(1);
+                  }}
+                  className="flex-1 sm:flex-initial bg-transparent font-bold text-[#1C1917] outline-none cursor-pointer h-full"
+                >
+                  <option value="featured">Featured</option>
+                  <option value="fastest">Quickest First</option>
+                  <option value="budget">Budget Friendly</option>
+                  <option value="calories_asc">Lowest Calories</option>
+                  {onboarding && <option value="recommended">Best Match</option>}
+                </select>
+              </div>
             </div>
           </div>
 
           {/* Active Filter Chips Bar */}
           {activeChips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 mb-4" aria-label="Active filters">
+            <div className="flex flex-wrap items-center gap-2 mb-5" aria-label="Active filters">
               {activeChips.map((chip) => (
                 <span
                   key={chip.key}
-                  className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-[#FDF8EE] border border-[#FDE68A] text-xs font-semibold text-[#92400E]"
+                  className="inline-flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-full bg-[#FDF8EE] border border-[#FDE68A] text-xs font-semibold text-[#92400E]"
                 >
                   <span>{chip.label}</span>
                   <button
                     type="button"
                     aria-label={`Remove ${chip.label} filter`}
                     onClick={chip.onRemove}
-                    className="w-5 h-5 rounded-full hover:bg-[#FEF3C7] text-[#92400E] grid place-items-center cursor-pointer border-0 bg-transparent text-xs leading-none"
+                    className="w-7 h-7 rounded-full hover:bg-[#FEF3C7] text-[#92400E] grid place-items-center cursor-pointer border-0 bg-transparent text-sm leading-none"
                   >
                     ×
                   </button>
@@ -836,7 +899,7 @@ export default function RecipeCatalog({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-xs font-bold text-[#57534E] hover:text-[#1C1917] underline bg-transparent border-0 px-1 cursor-pointer"
+                className="min-h-[36px] px-2 text-xs font-bold text-[#57534E] hover:text-[#1C1917] underline bg-transparent border-0 cursor-pointer"
               >
                 Clear all
               </button>
@@ -854,22 +917,23 @@ export default function RecipeCatalog({
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <div
                   key={n}
-                  className="h-[272px] rounded-[20px] bg-white border border-[#EAE4D8] animate-pulse"
+                  className="h-[264px] rounded-[20px] bg-white border border-[#EAE4D8] animate-pulse"
                 />
               ))}
             </div>
           ) : pagedRecipes.length === 0 ? (
-            <div className="bg-white border border-[#EAE4D8] rounded-[20px] p-12 text-center">
-              <h2 className="text-lg font-display font-bold text-[#1C1917]">
+            <div className="bg-white border border-[#EAE4D8] rounded-[20px] p-10 sm:p-12 text-center">
+              <h3 className="text-lg font-display font-bold text-[#1C1917]">
                 No Filipino recipes matched your filters
-              </h2>
-              <p className="text-xs sm:text-sm text-[#57534E] mt-1.5 max-w-[400px] mx-auto">
-                Try clearing a filter or searching by a simpler ingredient like bangus, chicken, or talong.
+              </h3>
+              <p className="text-sm text-[#57534E] mt-1.5 max-w-[400px] mx-auto">
+                Try clearing a filter or searching by a simpler ingredient like bangus, chicken, or
+                talong.
               </p>
               <button
                 type="button"
                 onClick={resetFilters}
-                className="mt-5 h-10 px-5 rounded-full btn-amber text-xs font-bold cursor-pointer"
+                className="mt-5 h-11 px-6 rounded-full btn-amber text-xs font-bold cursor-pointer"
               >
                 Reset All Filters
               </button>
@@ -880,12 +944,9 @@ export default function RecipeCatalog({
                 {pagedRecipes.map((r) => {
                   const totalMins =
                     (Number(r.prepTimeMins) || 0) + (Number(r.cookTimeMins) || 0);
-                  const perServingCost = Math.max(
-                    15,
-                    Math.round((Number(r.estimatedCostPhp) || 0) / Math.max(1, Number(r.servings) || 2))
-                  );
+                  const perServingCost = r._perServingCost;
                   const isSaved = Boolean(savedRecipesMap[r.id]);
-                  const badge = getUtilityBadge(r);
+                  const shortRegion = r.region?.split(" / ")[0] || "Luzon";
 
                   return (
                     <article
@@ -894,15 +955,11 @@ export default function RecipeCatalog({
                     >
                       <RecipeCover
                         recipe={r}
-                        className="h-[172px]"
+                        className="h-[184px]"
                         roundedClass="rounded-none"
-                        scrim="subtle"
+                        scrim="none"
                         imgClassName="group-hover:scale-105"
                       >
-                        <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/95 text-[11px] font-semibold text-[#1C1917] shadow-sm">
-                          {getHeritageLabel(r.region)}
-                        </span>
-
                         {typeof onToggleSave === "function" && (
                           <button
                             type="button"
@@ -912,13 +969,15 @@ export default function RecipeCatalog({
                               e.stopPropagation();
                               onToggleSave(r);
                             }}
-                            className={`absolute z-20 top-2.5 right-2.5 w-9 h-9 rounded-full bg-white/95 hover:bg-white shadow-sm grid place-items-center cursor-pointer transition-transform press-scale ${
-                              isSaved ? "text-[#DC2626] motion-heart-pop" : "text-[#57534E] hover:text-[#1C1917]"
+                            className={`absolute z-20 top-2.5 right-2.5 w-11 h-11 rounded-full bg-white/95 hover:bg-white shadow-sm grid place-items-center cursor-pointer transition-transform press-scale ${
+                              isSaved
+                                ? "text-[#DC2626] motion-heart-pop"
+                                : "text-[#57534E] hover:text-[#1C1917]"
                             }`}
                           >
                             <svg
-                              width="15"
-                              height="15"
+                              width="17"
+                              height="17"
                               viewBox="0 0 24 24"
                               fill={isSaved ? "currentColor" : "none"}
                               stroke="currentColor"
@@ -929,44 +988,29 @@ export default function RecipeCatalog({
                             </svg>
                           </button>
                         )}
-
-                        <div className="absolute bottom-3 left-3 flex items-center gap-1.5">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#1C1917]/80 backdrop-blur-sm text-[11px] font-semibold text-white">
-                            {badge}
-                          </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#1C1917]/80 backdrop-blur-sm text-[11px] font-semibold text-[#FDE68A] tabular-nums">
-                            {r.caloriesPerServing} kcal
-                          </span>
-                        </div>
                       </RecipeCover>
 
-                      <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div>
-                          <h3 className="text-[15px] font-display font-bold text-[#1C1917] leading-snug line-clamp-1">
-                            <button
-                              type="button"
-                              onClick={() => onOpenRecipe?.(r)}
-                              className="text-left bg-transparent border-0 p-0 text-inherit font-inherit cursor-pointer group-hover:text-[#B45309] transition-colors after:content-[''] after:absolute after:inset-0 after:z-10"
-                            >
-                              {r.title}
-                            </button>
-                          </h3>
-                          <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[#57534E] tabular-nums">
+                      <div className="p-4 flex-1 flex flex-col justify-between gap-2">
+                        <h3 className="text-[16px] font-display font-bold text-[#1C1917] leading-snug line-clamp-1">
+                          <button
+                            type="button"
+                            onClick={() => onOpenRecipe?.(r)}
+                            className="text-left bg-transparent border-0 p-0 text-inherit font-inherit cursor-pointer group-hover:text-[#B45309] transition-colors after:content-[''] after:absolute after:inset-0 after:z-10"
+                          >
+                            {r.title}
+                          </button>
+                        </h3>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 text-xs text-[#57534E] tabular-nums">
                             <span>{totalMins} mins</span>
                             <span aria-hidden="true">·</span>
-                            <span>{SHORT_DIFFICULTY[r.difficulty] || "Easy"}</span>
+                            <span>{r.caloriesPerServing} kcal</span>
                             <span aria-hidden="true">·</span>
-                            <span className="font-semibold text-[#B45309]">
-                              ₱{perServingCost}/serving
-                            </span>
+                            <span className="font-bold text-[#B45309]">₱{perServingCost}/pax</span>
                           </div>
-                        </div>
-                        <div
-                          aria-hidden="true"
-                          className="mt-3.5 text-xs font-bold text-[#1C1917] group-hover:text-[#B45309] inline-flex items-center gap-1 transition-colors"
-                        >
-                          <span>View recipe</span>
-                          <span>→</span>
+                          <div className="text-xs text-[#57534E]">
+                            {shortRegion} · {SHORT_DIFFICULTY[r.difficulty] || "Easy"}
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -982,9 +1026,9 @@ export default function RecipeCatalog({
                   <button
                     type="button"
                     disabled={safePage <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    onClick={() => handlePageChange(Math.max(1, safePage - 1))}
                     aria-label="Previous page"
-                    className="w-9 h-9 rounded-full bg-white border border-[#D6CEC0] text-sm font-bold text-[#1C1917] disabled:opacity-40 hover:border-[#F59E0B] grid place-items-center cursor-pointer"
+                    className="w-11 h-11 rounded-full bg-white border border-[#D6CEC0] text-sm font-bold text-[#1C1917] disabled:opacity-40 hover:border-[#F59E0B] grid place-items-center cursor-pointer"
                   >
                     ‹
                   </button>
@@ -993,8 +1037,8 @@ export default function RecipeCatalog({
                       key={pNum}
                       type="button"
                       aria-current={pNum === safePage ? "page" : undefined}
-                      onClick={() => setPage(pNum)}
-                      className={`w-9 h-9 rounded-full text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                      onClick={() => handlePageChange(pNum)}
+                      className={`w-11 h-11 rounded-full text-xs font-bold tabular-nums transition-colors cursor-pointer ${
                         pNum === safePage
                           ? "btn-amber shadow-sm"
                           : "bg-white border border-[#D6CEC0] text-[#1C1917] hover:border-[#F59E0B]"
@@ -1006,9 +1050,9 @@ export default function RecipeCatalog({
                   <button
                     type="button"
                     disabled={safePage >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    onClick={() => handlePageChange(Math.min(totalPages, safePage + 1))}
                     aria-label="Next page"
-                    className="w-9 h-9 rounded-full bg-white border border-[#D6CEC0] text-sm font-bold text-[#1C1917] disabled:opacity-40 hover:border-[#F59E0B] grid place-items-center cursor-pointer"
+                    className="w-11 h-11 rounded-full bg-white border border-[#D6CEC0] text-sm font-bold text-[#1C1917] disabled:opacity-40 hover:border-[#F59E0B] grid place-items-center cursor-pointer"
                   >
                     ›
                   </button>
@@ -1018,6 +1062,67 @@ export default function RecipeCatalog({
           )}
         </div>
       </div>
+
+      {/* Mobile Slide-Over Filter Drawer */}
+      {mobileFiltersOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-[9990] flex justify-end bg-[#1C1917]/50 backdrop-blur-xs animate-fade-in"
+          onClick={() => setMobileFiltersOpen(false)}
+          role="presentation"
+        >
+          <div
+            ref={mobileDrawerRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-filters-title"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[340px] h-full bg-white flex flex-col shadow-modal outline-none"
+          >
+            <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-[#EAE4D8]">
+              <h2
+                id="mobile-filters-title"
+                className="text-base font-display font-bold text-[#1C1917]"
+              >
+                Filters
+              </h2>
+              <div className="flex items-center gap-2">
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="min-h-[40px] px-2 text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer"
+                  >
+                    Reset ({activeFilterCount})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Close filters"
+                  onClick={() => setMobileFiltersOpen(false)}
+                  className="w-11 h-11 rounded-full bg-[#FAF7F2] border border-[#EAE4D8] text-[#1C1917] grid place-items-center text-lg cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-2">
+              {renderFilterGroups("mobile-catalog")}
+            </div>
+
+            <div className="p-4 border-t border-[#EAE4D8] bg-white">
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="w-full h-11 rounded-full btn-amber text-xs font-bold shadow-sm cursor-pointer tabular-nums"
+              >
+                Show {filteredRecipes.length} {filteredRecipes.length === 1 ? "recipe" : "recipes"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

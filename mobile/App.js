@@ -166,6 +166,15 @@ function Root() {
         onExit={() =>
           go(profile?.onboardingCompleted || profile?.onboardingSkipped ? "home" : "setupIntro")
         }
+        onSkip={async () => {
+          try {
+            await skipMobileOnboarding(user?.uid);
+          } catch {
+            // non-blocking
+          }
+          await refreshProfile();
+          go("home");
+        }}
         onDone={async () => {
           await refreshProfile();
           go("allSet");

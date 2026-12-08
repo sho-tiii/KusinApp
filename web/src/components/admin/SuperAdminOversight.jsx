@@ -34,6 +34,7 @@ export default function SuperAdminOversight({ role = "super_admin" }) {
   const [referenceTimeMs, setReferenceTimeMs] = useState(() => Date.now());
   const [sortOrder, setSortOrder] = useState("newest");
   const [page, setPage] = useState(1);
+  const [expandedLogs, setExpandedLogs] = useState({});
 
   useEffect(() => {
     const unsub = subscribeContentChangeLogs(
@@ -81,7 +82,14 @@ export default function SuperAdminOversight({ role = "super_admin" }) {
   const pagedLogs = filteredLogs.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const handleExportCsv = () => {
-    const headers = ["Date & Time", "Action", "Recipe / Entity", "Description", "Performed By", "Email"];
+    const headers = [
+      "Date & Time",
+      "Action",
+      "Recipe / Entity",
+      "Description",
+      "Performed By",
+      "Email",
+    ];
     const rows = filteredLogs.map((l) => [
       formatLogTime(l.timestamp),
       l.action || "",
@@ -117,7 +125,7 @@ export default function SuperAdminOversight({ role = "super_admin" }) {
           type="button"
           disabled={filteredLogs.length === 0}
           onClick={handleExportCsv}
-          className="self-start sm:self-auto h-9 px-4 rounded-full btn-amber text-xs font-bold shadow-sm disabled:opacity-45 cursor-pointer"
+          className="self-start sm:self-auto h-10 px-4 rounded-full btn-amber text-xs font-bold shadow-sm disabled:opacity-45 cursor-pointer"
         >
           Export Oversight CSV
         </button>
@@ -157,7 +165,7 @@ export default function SuperAdminOversight({ role = "super_admin" }) {
                 setPage(1);
               }}
               placeholder="Search activity logs, descriptions, or performed by..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] focus:border-[#F59E0B] text-xs text-[#1C1917] placeholder:text-[#78716C] outline-none"
+              className="w-full h-10 pl-9 pr-3 rounded-lg bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] focus:border-[#F59E0B] text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none"
             />
           </div>
 
@@ -169,7 +177,7 @@ export default function SuperAdminOversight({ role = "super_admin" }) {
               setReferenceTimeMs(Date.now());
               setPage(1);
             }}
-            className="h-9 px-3 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
+            className="h-10 px-3 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
           >
             <option value="all">Time Range: All time</option>
             <option value="7d">Time Range: Last 7 days</option>
@@ -183,7 +191,7 @@ export default function SuperAdminOversight({ role = "super_admin" }) {
               setSortOrder(e.target.value);
               setPage(1);
             }}
-            className="h-9 px-3 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
+            className="h-10 px-3 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
           >
             <option value="newest">Sort by: Newest first</option>
             <option value="oldest">Sort by: Oldest first</option>
@@ -197,9 +205,9 @@ export default function SuperAdminOversight({ role = "super_admin" }) {
               setSortOrder("newest");
               setPage(1);
             }}
-            className="h-9 px-2.5 text-xs font-semibold text-[#57534E] hover:text-[#1C1917] bg-transparent border-0 cursor-pointer"
+            className="h-10 px-2.5 text-xs font-semibold text-[#57534E] hover:text-[#1C1917] bg-transparent border-0 cursor-pointer"
           >
-            Reset Filters
+            Reset
           </button>
         </div>
 
@@ -221,35 +229,56 @@ export default function SuperAdminOversight({ role = "super_admin" }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EAE4D8] text-xs">
-                  {pagedLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-[#FAF7F2]/60">
-                      <td className="py-3.5 px-4 text-[#57534E] whitespace-nowrap align-top tabular-nums">
-                        {formatLogTime(log.timestamp)}
-                      </td>
-                      <td className="py-3.5 px-4 text-[#44403C] align-top">
-                        <div>
-                          <span className="font-bold text-[#1C1917]">{log.entityTitle}</span>
-                          {log.summary ? ` — ${log.summary}` : ""}
-                        </div>
-                        {Array.isArray(log.changes) && log.changes.length > 0 && (
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {log.changes.slice(0, 4).map((ch, idx) => (
-                              <span
-                                key={idx}
-                                className="px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#EAE4D8] text-[11px] text-[#57534E]"
-                              >
-                                {ch.field}: {ch.before} →{" "}
-                                <strong className="text-emerald-800">{ch.after}</strong>
-                              </span>
-                            ))}
+                  {pagedLogs.map((log) => {
+                    const changes = Array.isArray(log.changes) ? log.changes : [];
+                    const isExpanded = Boolean(expandedLogs[log.id]);
+                    const visibleChanges = isExpanded ? changes : changes.slice(0, 4);
+                    const hiddenCount = changes.length - 4;
+
+                    return (
+                      <tr key={log.id} className="hover:bg-[#FAF7F2]/60">
+                        <td className="py-3.5 px-4 text-[#57534E] whitespace-nowrap align-top tabular-nums">
+                          {formatLogTime(log.timestamp)}
+                        </td>
+                        <td className="py-3.5 px-4 text-[#44403C] align-top">
+                          <div>
+                            <span className="font-bold text-[#1C1917]">{log.entityTitle}</span>
+                            {log.summary ? ` — ${log.summary}` : ""}
                           </div>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-semibold text-[#1C1917] whitespace-nowrap align-top">
-                        {log.adminName || "Administrator"}
-                      </td>
-                    </tr>
-                  ))}
+                          {changes.length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              {visibleChanges.map((ch, idx) => (
+                                <span
+                                  key={idx}
+                                  className="px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#EAE4D8] text-xs text-[#57534E]"
+                                >
+                                  {ch.field}: {ch.before} →{" "}
+                                  <strong className="text-emerald-800">{ch.after}</strong>
+                                </span>
+                              ))}
+                              {hiddenCount > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedLogs((prev) => ({
+                                      ...prev,
+                                      [log.id]: !prev[log.id],
+                                    }))
+                                  }
+                                  className="px-2 py-0.5 rounded text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer"
+                                >
+                                  {isExpanded ? "Show less" : `+${hiddenCount} more`}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-semibold text-[#1C1917] whitespace-nowrap align-top">
+                          {log.adminName || "Administrator"}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -258,14 +287,15 @@ export default function SuperAdminOversight({ role = "super_admin" }) {
               <div className="px-4 py-3 border-t border-[#EAE4D8] flex items-center justify-between text-xs text-[#57534E] tabular-nums">
                 <span>
                   Showing {(safePage - 1) * PAGE_SIZE + 1}–
-                  {Math.min(safePage * PAGE_SIZE, filteredLogs.length)} of {filteredLogs.length} logs
+                  {Math.min(safePage * PAGE_SIZE, filteredLogs.length)} of {filteredLogs.length}{" "}
+                  logs
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     disabled={safePage <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="h-8 px-3 rounded-lg border border-[#D6CEC0] bg-white text-[#1C1917] font-semibold disabled:opacity-40 cursor-pointer"
+                    className="h-9 px-3 rounded-lg border border-[#D6CEC0] bg-white text-[#1C1917] font-semibold disabled:opacity-40 cursor-pointer"
                   >
                     Previous
                   </button>
@@ -273,7 +303,7 @@ export default function SuperAdminOversight({ role = "super_admin" }) {
                     type="button"
                     disabled={safePage >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="h-8 px-3 rounded-lg border border-[#D6CEC0] bg-white text-[#1C1917] font-semibold disabled:opacity-40 cursor-pointer"
+                    className="h-9 px-3 rounded-lg border border-[#D6CEC0] bg-white text-[#1C1917] font-semibold disabled:opacity-40 cursor-pointer"
                   >
                     Next
                   </button>

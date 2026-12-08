@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const METHOD_PALETTES = {
   "Sabaw / Soup": "from-amber-800 via-orange-700 to-amber-600",
@@ -46,6 +46,17 @@ function RecipeCoverInner({
     setFailed(true);
   };
 
+  // Fallback gracefully if a remote image stalls past 4s after mounting
+  useEffect(() => {
+    if (loaded || failed || !activeSrc) return undefined;
+    const timer = window.setTimeout(() => {
+      if (fallbackSrc && activeSrc !== fallbackSrc) {
+        setActiveSrc(fallbackSrc);
+      }
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [loaded, failed, activeSrc, fallbackSrc]);
+
   const gradient =
     METHOD_PALETTES[recipe?.cookingMethod] || "from-amber-800 via-orange-700 to-amber-600";
 
@@ -53,26 +64,15 @@ function RecipeCoverInner({
     <div
       className={`relative overflow-hidden bg-gradient-to-br ${gradient} ${roundedClass} ${className} select-none`}
     >
-      {!failed && activeSrc ? (
-        <img
-          src={activeSrc}
-          alt={recipe?.title || "Filipino recipe"}
-          loading={priority ? "eager" : "lazy"}
-          fetchPriority={priority ? "high" : "auto"}
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onLoad={() => setLoaded(true)}
-          onError={handleImageError}
-          className={`w-full h-full object-cover transition-[opacity,transform] duration-300 ease-out ${
-            loaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.02]"
-          } ${imgClassName}`}
-        />
-      ) : (
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center text-white/95">
-          <div className="w-11 h-11 rounded-xl bg-white/15 backdrop-blur-sm border border-white/25 grid place-items-center mb-2">
+      {!loaded && (
+        <div
+          aria-hidden={!failed}
+          className="absolute inset-0 bg-[#1C1917]/55 flex flex-col items-center justify-center p-4 text-center text-white pointer-events-none"
+        >
+          <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 grid place-items-center mb-2">
             <svg
-              width="22"
-              height="22"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -89,14 +89,30 @@ function RecipeCoverInner({
               <path d="M9 21h6" />
             </svg>
           </div>
-          <span className="text-xs font-semibold text-amber-100">
+          <span className="text-xs font-semibold text-white">
             {recipe?.region?.split(" / ")[0] || "Filipino Kitchen"}
           </span>
         </div>
       )}
 
+      {!failed && activeSrc && (
+        <img
+          src={activeSrc}
+          alt={recipe?.title || "Filipino recipe"}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onLoad={() => setLoaded(true)}
+          onError={handleImageError}
+          className={`relative w-full h-full object-cover transition-[opacity,transform] duration-300 ease-out ${
+            loaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.01]"
+          } ${imgClassName}`}
+        />
+      )}
+
       {scrim === "subtle" && (
-        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/10 pointer-events-none" />
       )}
       {scrim === "strong" && (
         <div className="absolute inset-0 bg-gradient-to-t from-[#1C1917]/90 via-[#1C1917]/40 to-black/20 pointer-events-none" />
@@ -108,7 +124,7 @@ function RecipeCoverInner({
       {showBadges && (
         <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 pointer-events-none">
           {recipe?.region && (
-            <span className="px-2.5 py-0.5 rounded-full bg-white/95 text-[11px] font-semibold text-[#1C1917] shadow-sm">
+            <span className="px-2.5 py-0.5 rounded-full bg-white/95 text-xs font-semibold text-[#1C1917] shadow-sm">
               {recipe.region.split(" / ")[0]} Heritage
             </span>
           )}

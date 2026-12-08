@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   COMORBIDITY_OPTIONS,
   COOKING_METHODS,
@@ -43,19 +43,24 @@ const EMPTY_FORM = {
   instructions: [""],
 };
 
-const DIFFICULTY_BADGE = {
-  beginner: { label: "Easy", cls: "bg-emerald-50 text-emerald-800 border border-emerald-200" },
-  intermediate: { label: "Medium", cls: "bg-[#FDF8EE] text-[#92400E] border border-[#FDE68A]" },
-  advanced: { label: "Hard", cls: "bg-red-50 text-red-700 border border-red-200" },
+const SHORT_DIFFICULTY = {
+  beginner: "Easy",
+  intermediate: "Medium",
+  advanced: "Hard",
 };
 
-function getBudgetTier(recipe) {
-  const perPax = Math.round(
-    (Number(recipe.estimatedCostPhp) || 0) / Math.max(1, Number(recipe.servings) || 2)
+function getPerServingCost(recipe) {
+  return Math.max(
+    15,
+    Math.round((Number(recipe.estimatedCostPhp) || 0) / Math.max(1, Number(recipe.servings) || 2))
   );
-  if (perPax <= 65) return { key: "tipid", label: "Tipid", cls: "bg-emerald-50 text-emerald-800 border border-emerald-200" };
-  if (perPax <= 115) return { key: "standard", label: "Standard", cls: "bg-[#FAF7F2] text-[#57534E] border border-[#EAE4D8]" };
-  return { key: "fiesta", label: "Fiesta", cls: "bg-[#FDF8EE] text-[#92400E] border border-[#FDE68A]" };
+}
+
+function getBudgetTier(recipe) {
+  const perPax = getPerServingCost(recipe);
+  if (perPax <= 65) return { key: "tipid", label: "Tipid", perPax };
+  if (perPax <= 115) return { key: "standard", label: "Standard", perPax };
+  return { key: "fiesta", label: "Fiesta", perPax };
 }
 
 function formatDateShort(ts) {
@@ -79,10 +84,15 @@ const WIZARD_STEPS = [
 ];
 
 /**
- * Admin Recipe Management (US-16) with 1-click publish toggle, per-step Wizard validation,
- * focus-trapped Wizard modal, dirty-state close guard, and paired form labels.
+ * Admin Recipe Management (US-16) with bulk actions, sortable table columns,
+ * missing-photo filter, keyboard shortcuts (/ search, N new), and validated 4-step Wizard.
  */
-export default function AdminRecipeManager({ user, profile, initialStatusFilter = "all" }) {
+export default function AdminRecipeManager({
+  user,
+  profile,
+  initialStatusFilter = "all",
+  initialPhotoFilter = "all",
+}) {
   const [recipes, setRecipes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("table");
@@ -90,8 +100,14 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
   const [search, setSearch] = useState("");
   const [regionFilter, setRegionFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState(initialStatusFilter || "all");
+  const [photoFilter, setPhotoFilter] = useState(initialPhotoFilter || "all");
   const [difficultyFilter, setDifficultyFilter] = useState("all");
   const [budgetFilter, setBudgetFilter] = useState("all");
+
+  const [sortField, setSortField] = useState("title");
+  const [sortDir, setSortDir] = useState("asc");
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const [banner, setBanner] = useState({ type: "", text: "" });
   const [seeding, setSeeding] = useState(false);
@@ -107,6 +123,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
   const [saving, setSaving] = useState(false);
 
   const [previewRecipe, setPreviewRecipe] = useState(null);
+  const searchInputRef = useRef(null);
 
   const [confirmState, setConfirmState] = useState({
     isOpen: false,
@@ -172,25 +189,74 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
 
   const stats = useMemo(() => {
     const published = recipes.filter((r) => r.status === "published").length;
-    return { total: recipes.length, published, drafts: recipes.length - published };
+    const missingPhoto = recipes.filter((r) => !r.imageUrl).length;
+    return { total: recipes.length, published, drafts: recipes.length - published, missingPhoto };
   }, [recipes]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return recipes.filter((r) => {
+    const list = recipes.filter((r) => {
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
+      if (photoFilter === "missing" && Boolean(r.imageUrl)) return false;
+      if (photoFilter === "has_photo" && !r.imageUrl) return false;
       if (regionFilter !== "all" && r.region !== regionFilter) return false;
       if (difficultyFilter !== "all" && r.difficulty !== difficultyFilter) return false;
       if (budgetFilter !== "all" && getBudgetTier(r).key !== budgetFilter) return false;
       if (!q) return true;
       return `${r.title} ${r.region} ${r.mealType} ${r.cookingMethod}`.toLowerCase().includes(q);
     });
-  }, [recipes, search, regionFilter, statusFilter, difficultyFilter, budgetFilter]);
+
+    const dir = sortDir === "desc" ? -1 : 1;
+    list.sort((a, b) => {
+      if (sortField === "budget") {
+        return (getPerServingCost(a) - getPerServingCost(b)) * dir;
+      }
+      if (sortField === "status") {
+        return String(a.status || "").localeCompare(String(b.status || "")) * dir;
+      }
+      if (sortField === "updated") {
+        const at = Number(a.updatedAt || a.createdAt || 0);
+        const bt = Number(b.updatedAt || b.createdAt || 0);
+        return (at - bt) * dir;
+      }
+      return String(a.title || "").localeCompare(String(b.title || "")) * dir;
+    });
+
+    return list;
+  }, [
+    recipes,
+    search,
+    regionFilter,
+    statusFilter,
+    photoFilter,
+    difficultyFilter,
+    budgetFilter,
+    sortField,
+    sortDir,
+  ]);
+
+  const visibleSelectedIds = useMemo(() => {
+    const visibleSet = new Set(filtered.map((r) => r.id));
+    return selectedIds.filter((id) => visibleSet.has(id));
+  }, [filtered, selectedIds]);
+
+  const allVisibleSelected =
+    filtered.length > 0 && visibleSelectedIds.length === filtered.length;
+
+  const toggleSort = (field) => {
+    if (sortField === field) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDir(field === "updated" ? "desc" : "asc");
+    }
+  };
 
   const resetFilters = () => {
     setSearch("");
     setRegionFilter("all");
     setStatusFilter("all");
+    setPhotoFilter("all");
     setDifficultyFilter("all");
     setBudgetFilter("all");
   };
@@ -199,6 +265,36 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
     setIsDirty(true);
     setForm(updater);
   };
+
+  const openCreateModal = () => {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setIsDirty(false);
+    setWizardStep(1);
+    setFormError("");
+    setEditorOpen(true);
+  };
+
+  // Keyboard shortcuts: "/" focuses search, "n" opens New Recipe wizard
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (editorOpen || previewRecipe || confirmState.isOpen) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) {
+        return;
+      }
+      if (e.key === "/") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        openCreateModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editorOpen, previewRecipe, confirmState.isOpen]);
 
   const handleBulkExport = () => {
     const headers = [
@@ -220,7 +316,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
       r.region,
       r.cookingMethod || "",
       r.mealType,
-      DIFFICULTY_BADGE[r.difficulty]?.label || r.difficulty,
+      SHORT_DIFFICULTY[r.difficulty] || r.difficulty,
       r.prepTimeMins,
       r.cookTimeMins,
       r.servings,
@@ -239,15 +335,6 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  };
-
-  const openCreateModal = () => {
-    setEditingId(null);
-    setForm(EMPTY_FORM);
-    setIsDirty(false);
-    setWizardStep(1);
-    setFormError("");
-    setEditorOpen(true);
   };
 
   const openEditModal = (recipe) => {
@@ -342,34 +429,47 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
         prev.instructions.length > 1 ? prev.instructions.filter((_, i) => i !== idx) : [""],
     }));
 
-  // Per-step validation before advancing forward
-  const handleNextWizardStep = () => {
-    setFormError("");
-    if (wizardStep === 1) {
+  const validateSingleStep = (stepNum) => {
+    if (stepNum === 1) {
       if (!form.title.trim() || form.title.trim().length < 2) {
-        setFormError("Please enter a recipe title (at least 2 characters) before continuing.");
-        return;
+        return "Please enter a recipe title (at least 2 characters) before continuing.";
       }
       if (Number(form.servings) < 1) {
-        setFormError("Servings must be at least 1 pax.");
+        return "Servings must be at least 1 pax.";
+      }
+    }
+    if (stepNum === 2) {
+      if (form.ingredients.filter((i) => i.name.trim()).length === 0) {
+        return "Add at least one ingredient before moving to cooking instructions.";
+      }
+    }
+    if (stepNum === 3) {
+      if (form.instructions.filter((s) => s.trim()).length === 0) {
+        return "Add at least one cooking instruction step before reviewing.";
+      }
+    }
+    return "";
+  };
+
+  const handleGoToWizardStep = (targetStep) => {
+    setFormError("");
+    if (targetStep <= wizardStep) {
+      setWizardStep(targetStep);
+      return;
+    }
+    for (let s = wizardStep; s < targetStep; s += 1) {
+      const err = validateSingleStep(s);
+      if (err) {
+        setWizardStep(s);
+        setFormError(err);
         return;
       }
     }
-    if (wizardStep === 2) {
-      const validIngredients = form.ingredients.filter((i) => i.name.trim());
-      if (validIngredients.length === 0) {
-        setFormError("Add at least one ingredient before moving to cooking instructions.");
-        return;
-      }
-    }
-    if (wizardStep === 3) {
-      const validSteps = form.instructions.filter((s) => s.trim());
-      if (validSteps.length === 0) {
-        setFormError("Add at least one cooking instruction step before reviewing.");
-        return;
-      }
-    }
-    setWizardStep((s) => Math.min(4, s + 1));
+    setWizardStep(targetStep);
+  };
+
+  const handleNextWizardStep = () => {
+    handleGoToWizardStep(Math.min(4, wizardStep + 1));
   };
 
   const submitSave = async (targetStatus) => {
@@ -433,6 +533,69 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
     }
   };
 
+  const handleBulkStatus = async (targetStatus) => {
+    if (bulkBusy || visibleSelectedIds.length === 0) return;
+    setBulkBusy(true);
+    let updatedCount = 0;
+    const skipped = [];
+    try {
+      for (const id of visibleSelectedIds) {
+        const recipe = recipes.find((r) => r.id === id);
+        if (!recipe || recipe.status === targetStatus) continue;
+        if (targetStatus === "published") {
+          const check = validateRecipeData(recipe, { forPublish: true });
+          if (!check.valid) {
+            skipped.push(recipe.title);
+            continue;
+          }
+        }
+        await updateRecipe(recipe.id, { ...recipe, status: targetStatus }, recipe, adminContext);
+        updatedCount += 1;
+      }
+      setSelectedIds([]);
+      setBanner({
+        type: skipped.length > 0 && updatedCount === 0 ? "error" : "success",
+        text:
+          skipped.length > 0
+            ? `Updated ${updatedCount} recipe(s). Skipped ${skipped.length} incomplete draft(s): ${skipped.slice(0, 2).join(", ")}.`
+            : `Updated ${updatedCount} recipe(s) to ${targetStatus === "published" ? "Published" : "Draft"}.`,
+      });
+    } catch (err) {
+      setBanner({ type: "error", text: err.message || "Bulk update failed." });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const requestBulkDelete = () => {
+    if (visibleSelectedIds.length === 0) return;
+    const count = visibleSelectedIds.length;
+    setConfirmState({
+      isOpen: true,
+      title: `Delete ${count} selected ${count === 1 ? "recipe" : "recipes"}?`,
+      message:
+        "This permanently removes the selected recipes from Firebase and logs each removal in Activity Logs.",
+      confirmText: `Delete ${count}`,
+      variant: "danger",
+      onConfirm: async () => {
+        setBulkBusy(true);
+        try {
+          for (const id of visibleSelectedIds) {
+            const recipe = recipes.find((r) => r.id === id);
+            if (recipe) await deleteRecipe(recipe, adminContext);
+          }
+          setSelectedIds([]);
+          setBanner({ type: "success", text: `Deleted ${count} selected recipe(s).` });
+        } catch (err) {
+          setBanner({ type: "error", text: err.message || "Bulk delete failed." });
+        } finally {
+          setBulkBusy(false);
+          setConfirmState((p) => ({ ...p, isOpen: false }));
+        }
+      },
+    });
+  };
+
   const handleSeedStarter = async () => {
     setSeeding(true);
     setBanner({ type: "", text: "" });
@@ -462,6 +625,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
       onConfirm: async () => {
         try {
           await deleteRecipe(recipe, adminContext);
+          setSelectedIds((prev) => prev.filter((id) => id !== recipe.id));
           setBanner({ type: "success", text: `Deleted "${recipe.title}".` });
         } catch (err) {
           setBanner({ type: "error", text: err.message || "Failed to delete recipe." });
@@ -472,6 +636,25 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
     });
   };
 
+  const toggleRowSelection = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const toggleAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filtered.map((r) => r.id));
+    }
+  };
+
+  const sortIndicator = (field) => {
+    if (sortField !== field) return "";
+    return sortDir === "asc" ? " ↑" : " ↓";
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -479,8 +662,9 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
           <h1 className="text-2xl font-display font-bold text-[#1C1917] tracking-tight">
             Recipe Management
           </h1>
-          <p className="text-xs sm:text-sm text-[#57534E] mt-0.5 max-w-[480px]">
-            Maintain the Filipino recipe database powering Web discovery and the Mobile companion.
+          <p className="text-xs sm:text-sm text-[#57534E] mt-0.5 tabular-nums">
+            {stats.total} recipes · {stats.published} published · {stats.drafts} drafts
+            {stats.missingPhoto > 0 ? ` · ${stats.missingPhoto} missing photo` : ""}
           </p>
         </div>
 
@@ -490,7 +674,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
               type="button"
               disabled={seeding}
               onClick={handleSeedStarter}
-              className="h-9 px-4 rounded-full bg-[#FDF8EE] hover:bg-[#FEF3C7] border border-[#F59E0B] text-xs font-bold text-[#92400E] cursor-pointer disabled:opacity-50"
+              className="h-10 px-4 rounded-full bg-[#FDF8EE] hover:bg-[#FEF3C7] border border-[#F59E0B] text-xs font-bold text-[#92400E] cursor-pointer disabled:opacity-50"
             >
               {seeding ? "Seeding..." : "Seed Starter Recipes"}
             </button>
@@ -499,22 +683,30 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
             type="button"
             disabled={filtered.length === 0}
             onClick={handleBulkExport}
-            className="h-9 px-4 rounded-full bg-white hover:bg-[#FAF7F2] border border-[#D6CEC0] text-xs font-bold text-[#1C1917] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+            className="h-10 px-4 rounded-full bg-white hover:bg-[#FAF7F2] border border-[#D6CEC0] text-xs font-bold text-[#1C1917] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              aria-hidden="true"
+            >
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="7 10 12 15 17 10" />
               <line x1="12" y1="15" x2="12" y2="3" />
             </svg>
-            <span>Bulk Export</span>
+            <span>Export CSV</span>
           </button>
           <button
             type="button"
             onClick={openCreateModal}
-            className="h-9 px-4 rounded-full btn-amber text-xs font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+            className="h-10 px-4 rounded-full btn-amber text-xs font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
           >
             <span aria-hidden="true">+</span>
-            <span>Add New Recipe</span>
+            <span>Add Recipe</span>
           </button>
         </div>
       </div>
@@ -533,45 +725,12 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
             type="button"
             aria-label="Dismiss message"
             onClick={() => setBanner({ type: "", text: "" })}
-            className="bg-transparent border-0 text-current font-bold cursor-pointer"
+            className="w-8 h-8 grid place-items-center bg-transparent border-0 text-current font-bold cursor-pointer"
           >
             ×
           </button>
         </div>
       )}
-
-      {/* 2 Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white border border-[#EAE4D8] rounded-xl p-5 flex items-center justify-between shadow-sm">
-          <div>
-            <div className="text-xs font-semibold text-[#57534E]">Total Recipes</div>
-            <div className="mt-1.5 text-2xl font-display font-bold text-[#1C1917] tabular-nums">
-              {stats.total}
-            </div>
-          </div>
-          <span className="w-10 h-10 rounded-lg bg-[#FDF8EE] border border-[#FDE68A] text-[#B45309] grid place-items-center" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-            </svg>
-          </span>
-        </div>
-
-        <div className="bg-white border border-[#EAE4D8] rounded-xl p-5 flex items-center justify-between shadow-sm">
-          <div>
-            <div className="text-xs font-semibold text-[#57534E]">Drafts Pending</div>
-            <div className="mt-1.5 text-2xl font-display font-bold text-[#B45309] tabular-nums">
-              {stats.drafts}
-            </div>
-          </div>
-          <span className="w-10 h-10 rounded-lg bg-red-50 border border-red-200 text-red-700 grid place-items-center" aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-            </svg>
-          </span>
-        </div>
-      </div>
 
       {/* Unified Filter Bar */}
       <div className="bg-white border border-[#EAE4D8] rounded-xl p-4 space-y-3 shadow-sm">
@@ -591,49 +750,78 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
               <line x1="20" y1="20" x2="16.65" y2="16.65" />
             </svg>
             <input
+              ref={searchInputRef}
               type="search"
               aria-label="Search admin recipes"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search recipes by title, region, or method..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] focus:border-[#F59E0B] text-xs text-[#1C1917] placeholder:text-[#78716C] outline-none"
+              className="w-full h-10 pl-9 pr-3 rounded-lg bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] focus:border-[#F59E0B] text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none"
             />
           </div>
 
-          <div className="inline-flex p-0.5 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] self-start sm:self-auto">
-            <button
-              type="button"
-              aria-pressed={viewMode === "table"}
-              onClick={() => setViewMode("table")}
-              className={`h-8 px-3 rounded-md text-xs font-bold transition-colors cursor-pointer border-0 ${
-                viewMode === "table"
-                  ? "bg-white text-[#1C1917] shadow-sm"
-                  : "bg-transparent text-[#57534E]"
-              }`}
-            >
-              Table View
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === "cards"}
-              onClick={() => setViewMode("cards")}
-              className={`h-8 px-3 rounded-md text-xs font-bold transition-colors cursor-pointer border-0 ${
-                viewMode === "cards"
-                  ? "bg-white text-[#1C1917] shadow-sm"
-                  : "bg-transparent text-[#57534E]"
-              }`}
-            >
-              Cards View
-            </button>
+          <div className="flex items-center gap-3 self-start sm:self-auto">
+            <span className="hidden lg:inline text-xs text-[#57534E]">
+              Shortcuts: <kbd className="px-1.5 py-0.5 rounded bg-[#FAF7F2] border border-[#EAE4D8] font-mono">/</kbd> search ·{" "}
+              <kbd className="px-1.5 py-0.5 rounded bg-[#FAF7F2] border border-[#EAE4D8] font-mono">N</kbd> new
+            </span>
+            <div className="inline-flex p-0.5 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8]">
+              <button
+                type="button"
+                aria-pressed={viewMode === "table"}
+                onClick={() => setViewMode("table")}
+                className={`h-9 px-3 rounded-md text-xs font-bold transition-colors cursor-pointer border-0 ${
+                  viewMode === "table"
+                    ? "bg-white text-[#1C1917] shadow-sm"
+                    : "bg-transparent text-[#57534E]"
+                }`}
+              >
+                Table
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "cards"}
+                onClick={() => setViewMode("cards")}
+                className={`h-9 px-3 rounded-md text-xs font-bold transition-colors cursor-pointer border-0 ${
+                  viewMode === "cards"
+                    ? "bg-white text-[#1C1917] shadow-sm"
+                    : "bg-transparent text-[#57534E]"
+                }`}
+              >
+                Cards
+              </button>
+            </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 px-2.5 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
+          >
+            <option value="all">Status: All</option>
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+          </select>
+
+          <select
+            aria-label="Filter by photo coverage"
+            value={photoFilter}
+            onChange={(e) => setPhotoFilter(e.target.value)}
+            className="h-9 px-2.5 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
+          >
+            <option value="all">Photo: All</option>
+            <option value="missing">Missing Photo</option>
+            <option value="has_photo">Has Cover Photo</option>
+          </select>
+
+          <select
             aria-label="Filter by region"
             value={regionFilter}
             onChange={(e) => setRegionFilter(e.target.value)}
-            className="h-8 px-2.5 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
+            className="h-9 px-2.5 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
           >
             <option value="all">Region: All</option>
             {RECIPE_REGIONS.map((r) => (
@@ -644,21 +832,10 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
           </select>
 
           <select
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-8 px-2.5 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
-          >
-            <option value="all">Status: All</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-          </select>
-
-          <select
             aria-label="Filter by difficulty"
             value={difficultyFilter}
             onChange={(e) => setDifficultyFilter(e.target.value)}
-            className="h-8 px-2.5 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
+            className="h-9 px-2.5 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
           >
             <option value="all">Difficulty: All</option>
             <option value="beginner">Easy</option>
@@ -670,10 +847,10 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
             aria-label="Filter by budget tier"
             value={budgetFilter}
             onChange={(e) => setBudgetFilter(e.target.value)}
-            className="h-8 px-2.5 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
+            className="h-9 px-2.5 rounded-lg bg-white border border-[#D6CEC0] text-xs font-medium text-[#1C1917] outline-none focus:border-[#F59E0B] cursor-pointer"
           >
-            <option value="all">Budget: All Tiers</option>
-            <option value="tipid">Tipid (≤ ₱65/serving)</option>
+            <option value="all">Budget: All</option>
+            <option value="tipid">Tipid (≤ ₱65/pax)</option>
             <option value="standard">Standard (₱66–₱115)</option>
             <option value="fiesta">Fiesta (₱115+)</option>
           </select>
@@ -681,14 +858,58 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
           <button
             type="button"
             onClick={resetFilters}
-            className="h-8 px-2.5 text-xs font-semibold text-[#57534E] hover:text-[#1C1917] bg-transparent border-0 cursor-pointer"
+            className="h-9 px-2.5 text-xs font-semibold text-[#57534E] hover:text-[#1C1917] bg-transparent border-0 cursor-pointer"
           >
-            Reset Filters
+            Reset
           </button>
         </div>
       </div>
 
-      {/* Table View / Cards View (Trimmed, High-Signal Columns, Real Method, 1-Click Publish Toggle) */}
+      {/* Bulk Action Bar */}
+      {visibleSelectedIds.length > 0 && viewMode === "table" && (
+        <div className="bg-[#FDF8EE] border border-[#F59E0B] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs font-bold text-[#92400E] tabular-nums">
+            {visibleSelectedIds.length}{" "}
+            {visibleSelectedIds.length === 1 ? "recipe" : "recipes"} selected
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkStatus("published")}
+              className="h-9 px-3.5 rounded-lg bg-white border border-[#D6CEC0] hover:border-[#F59E0B] text-xs font-bold text-[#1C1917] cursor-pointer disabled:opacity-50"
+            >
+              Publish Selected
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkStatus("draft")}
+              className="h-9 px-3.5 rounded-lg bg-white border border-[#D6CEC0] hover:border-[#F59E0B] text-xs font-bold text-[#1C1917] cursor-pointer disabled:opacity-50"
+            >
+              Move to Draft
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={requestBulkDelete}
+              className="h-9 px-3.5 rounded-lg bg-red-50 border border-red-200 hover:bg-red-100 text-xs font-bold text-red-700 cursor-pointer disabled:opacity-50"
+            >
+              Delete Selected
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => setSelectedIds([])}
+              className="h-9 px-2.5 text-xs font-semibold text-[#57534E] hover:text-[#1C1917] bg-transparent border-0 cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Table View / Cards View */}
       {loading ? (
         <div className="bg-white border border-[#EAE4D8] rounded-xl p-10 text-center text-xs text-[#57534E]">
           Loading recipes...
@@ -706,68 +927,121 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#EAE4D8] bg-[#FAF7F2] text-xs font-bold text-[#57534E]">
-                  <th className="py-3 px-4">Recipe</th>
+                  <th className="py-3 pl-4 pr-2 w-10">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all visible recipes"
+                      checked={allVisibleSelected}
+                      onChange={toggleAllVisible}
+                      className="w-4 h-4 accent-[#B45309] cursor-pointer"
+                    />
+                  </th>
+                  <th className="py-3 px-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("title")}
+                      className="bg-transparent border-0 p-0 font-bold text-[#57534E] hover:text-[#1C1917] cursor-pointer"
+                    >
+                      Recipe{sortIndicator("title")}
+                    </button>
+                  </th>
                   <th className="py-3 px-3">Method &amp; Region</th>
                   <th className="py-3 px-3">Specs</th>
-                  <th className="py-3 px-3">Budget</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3">Updated</th>
+                  <th className="py-3 px-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("budget")}
+                      className="bg-transparent border-0 p-0 font-bold text-[#57534E] hover:text-[#1C1917] cursor-pointer"
+                    >
+                      Budget{sortIndicator("budget")}
+                    </button>
+                  </th>
+                  <th className="py-3 px-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("status")}
+                      className="bg-transparent border-0 p-0 font-bold text-[#57534E] hover:text-[#1C1917] cursor-pointer"
+                    >
+                      Status{sortIndicator("status")}
+                    </button>
+                  </th>
+                  <th className="py-3 px-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("updated")}
+                      className="bg-transparent border-0 p-0 font-bold text-[#57534E] hover:text-[#1C1917] cursor-pointer"
+                    >
+                      Updated{sortIndicator("updated")}
+                    </button>
+                  </th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EAE4D8] text-xs">
                 {filtered.map((r) => {
-                  const diff = DIFFICULTY_BADGE[r.difficulty] || DIFFICULTY_BADGE.beginner;
                   const budget = getBudgetTier(r);
                   const totalMins =
                     (Number(r.prepTimeMins) || 0) + (Number(r.cookTimeMins) || 0);
                   const isBusy = togglingId === r.id;
+                  const isSelected = visibleSelectedIds.includes(r.id);
+                  const draftCheck =
+                    r.status !== "published"
+                      ? validateRecipeData(r, { forPublish: true })
+                      : { valid: true, errors: [] };
 
                   return (
-                    <tr key={r.id} className="hover:bg-[#FAF7F2]/60 transition-colors">
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-3 min-w-[210px]">
+                    <tr
+                      key={r.id}
+                      className={`transition-colors ${
+                        isSelected ? "bg-[#FDF8EE]/70" : "hover:bg-[#FAF7F2]/60"
+                      }`}
+                    >
+                      <td className="py-3 pl-4 pr-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${r.title}`}
+                          checked={isSelected}
+                          onChange={() => toggleRowSelection(r.id)}
+                          className="w-4 h-4 accent-[#B45309] cursor-pointer"
+                        />
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-3 min-w-[200px]">
                           <RecipeCover
                             recipe={r}
                             className="w-10 h-10 shrink-0"
                             roundedClass="rounded-lg"
                             scrim="none"
                           />
-                          <div>
+                          <div className="min-w-0">
                             <div className="font-bold text-[#1C1917] leading-snug line-clamp-1">
                               {r.title}
                             </div>
-                            <div className="text-[11px] text-[#57534E]">
-                              {r.mealType} · {(r.ingredients || []).length} ingredients
+                            <div className="text-xs text-[#57534E]">
+                              {r.mealType} · {(r.ingredients || []).length} items
                             </div>
                           </div>
                         </div>
                       </td>
                       <td className="py-3 px-3">
-                        <div className="flex flex-col gap-1 items-start">
-                          <span className="px-2 py-0.5 rounded bg-[#FDF8EE] border border-[#FDE68A] text-[#92400E] text-[11px] font-semibold whitespace-nowrap">
-                            {r.cookingMethod || "Lutong Bahay"}
-                          </span>
-                          <span className="text-[11px] text-[#57534E] whitespace-nowrap">
-                            {r.region?.split(" / ")[0] || "Luzon"}
-                          </span>
+                        <div className="font-semibold text-[#1C1917] whitespace-nowrap">
+                          {r.cookingMethod?.split(" / ")[0] || "Lutong Bahay"}
+                        </div>
+                        <div className="text-xs text-[#57534E] whitespace-nowrap">
+                          {r.region?.split(" / ")[0] || "Luzon"}
                         </div>
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap tabular-nums">
-                        <div className="flex items-center gap-1.5">
-                          <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${diff.cls}`}>
-                            {diff.label}
-                          </span>
-                          <span className="text-[#57534E]">{totalMins}m</span>
+                        <div className="text-[#1C1917] font-medium">
+                          {SHORT_DIFFICULTY[r.difficulty] || "Easy"} · {totalMins}m
                         </div>
-                        <div className="text-[11px] text-[#57534E] mt-1">
+                        <div className="text-xs text-[#57534E]">
                           {r.caloriesPerServing} kcal · {r.servings} pax
                         </div>
                       </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${budget.cls}`}>
-                          {budget.label}
-                        </span>
+                      <td className="py-3 px-3 whitespace-nowrap tabular-nums">
+                        <div className="font-bold text-[#B45309]">₱{budget.perPax}/pax</div>
+                        <div className="text-xs text-[#57534E]">{budget.label}</div>
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         <button
@@ -777,12 +1051,14 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                           title={
                             r.status === "published"
                               ? "Click to move to Draft"
-                              : "Click to Publish"
+                              : draftCheck.valid
+                              ? "Click to Publish"
+                              : `Cannot publish yet: ${draftCheck.errors[0]}`
                           }
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#EAE4D8] bg-white hover:border-[#F59E0B] text-[11px] font-bold text-[#1C1917] cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full border border-[#EAE4D8] bg-white hover:border-[#F59E0B] text-xs font-bold text-[#1C1917] cursor-pointer disabled:opacity-50"
                         >
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
+                            className={`w-2 h-2 rounded-full ${
                               r.status === "published" ? "bg-emerald-600" : "bg-[#F59E0B]"
                             }`}
                             aria-hidden="true"
@@ -795,48 +1071,37 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                               : "Draft"}
                           </span>
                         </button>
+                        {!draftCheck.valid && (
+                          <div className="mt-1 text-xs text-red-700 max-w-[160px] truncate" title={draftCheck.errors[0]}>
+                            Needs info before publish
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-3 text-[#57534E] whitespace-nowrap tabular-nums">
                         {formatDateShort(r.updatedAt || r.createdAt)}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => setPreviewRecipe(r)}
-                            aria-label={`Preview ${r.title}`}
-                            title="Preview recipe"
-                            className="w-8 h-8 rounded-lg hover:bg-[#FAF7F2] text-[#57534E] hover:text-[#1C1917] grid place-items-center border-0 bg-transparent cursor-pointer"
+                            className="h-9 px-2.5 rounded-lg bg-[#FAF7F2] hover:bg-[#F5EFE3] text-xs font-semibold text-[#1C1917] border-0 cursor-pointer"
                           >
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </svg>
+                            Preview
                           </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(r)}
-                            aria-label={`Edit ${r.title}`}
-                            title="Edit recipe"
-                            className="w-8 h-8 rounded-lg hover:bg-[#FEF3C7] text-[#57534E] hover:text-[#92400E] grid place-items-center border-0 bg-transparent cursor-pointer"
+                            className="h-9 px-2.5 rounded-lg bg-[#FEF3C7] hover:bg-[#FDE68A] text-xs font-bold text-[#92400E] border-0 cursor-pointer"
                           >
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                              <path d="M12 20h9" />
-                              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                            </svg>
+                            Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => requestDelete(r)}
-                            aria-label={`Delete ${r.title}`}
-                            title="Delete recipe"
-                            className="w-8 h-8 rounded-lg hover:bg-red-50 text-[#57534E] hover:text-red-700 grid place-items-center border-0 bg-transparent cursor-pointer"
+                            className="h-9 px-2.5 rounded-lg bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-700 border-0 cursor-pointer"
                           >
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                              <polyline points="3 6 5 6 21 6" />
-                              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                              <path d="M10 11v6M14 11v6" />
-                            </svg>
+                            Delete
                           </button>
                         </div>
                       </td>
@@ -854,44 +1119,54 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
               key={r.id}
               className="bg-white border border-[#EAE4D8] rounded-xl overflow-hidden flex flex-col shadow-sm"
             >
-              <RecipeCover recipe={r} className="h-36" roundedClass="rounded-none" scrim="subtle">
-                <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/95 text-[11px] font-bold text-[#1C1917]">
-                  {r.status === "published" ? "● Published" : "● Draft"}
-                </span>
-              </RecipeCover>
+              <RecipeCover recipe={r} className="h-36" roundedClass="rounded-none" scrim="none" />
               <div className="p-4 flex-1 flex flex-col justify-between">
                 <div>
-                  <div className="text-sm font-display font-bold text-[#1C1917]">{r.title}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-sm font-display font-bold text-[#1C1917] line-clamp-1">
+                      {r.title}
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#57534E] shrink-0">
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          r.status === "published" ? "bg-emerald-600" : "bg-[#F59E0B]"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      {r.status === "published" ? "Published" : "Draft"}
+                    </span>
+                  </div>
                   <div className="text-xs text-[#57534E] mt-1 tabular-nums">
-                    {r.region?.split(" / ")[0]} · {r.cookingMethod} · {r.caloriesPerServing} kcal
+                    {r.region?.split(" / ")[0]} · {r.cookingMethod?.split(" / ")[0]} ·{" "}
+                    {r.caloriesPerServing} kcal
                   </div>
                 </div>
                 <div className="mt-3 pt-3 border-t border-[#EAE4D8] flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => handleQuickToggleStatus(r)}
-                    className="h-8 px-2.5 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-xs font-bold text-[#1C1917] cursor-pointer"
+                    className="h-9 px-2.5 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-xs font-bold text-[#1C1917] cursor-pointer"
                   >
                     {r.status === "published" ? "Unpublish" : "Publish"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreviewRecipe(r)}
-                    className="h-8 px-2.5 rounded-lg bg-[#FAF7F2] text-xs font-bold text-[#1C1917] border-0 cursor-pointer"
+                    className="h-9 px-2.5 rounded-lg bg-[#FAF7F2] text-xs font-bold text-[#1C1917] border-0 cursor-pointer"
                   >
-                    View
+                    Preview
                   </button>
                   <button
                     type="button"
                     onClick={() => openEditModal(r)}
-                    className="h-8 px-2.5 rounded-lg bg-[#FEF3C7] text-xs font-bold text-[#92400E] border-0 cursor-pointer"
+                    className="h-9 px-2.5 rounded-lg bg-[#FEF3C7] text-xs font-bold text-[#92400E] border-0 cursor-pointer"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => requestDelete(r)}
-                    className="h-8 px-2.5 rounded-lg bg-red-50 text-xs font-bold text-red-700 border-0 cursor-pointer"
+                    className="h-9 px-2.5 rounded-lg bg-red-50 text-xs font-bold text-red-700 border-0 cursor-pointer"
                   >
                     Delete
                   </button>
@@ -902,7 +1177,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
         </div>
       )}
 
-      {/* 4-STEP ADD / EDIT RECIPE WIZARD MODAL (Focus-Trapped, Per-Step Validated, Paired Labels) */}
+      {/* 4-STEP ADD / EDIT RECIPE WIZARD MODAL */}
       {editorOpen && (
         <div
           className="fixed inset-0 z-[9990] flex items-center justify-center p-3 sm:p-5 bg-[#1C1917]/55 backdrop-blur-sm animate-fade-in"
@@ -918,39 +1193,31 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
             aria-labelledby="recipe-wizard-title"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header + 4-Step Stepper */}
+            {/* Modal Header + Validated 4-Step Stepper */}
             <div className="px-6 pt-5 pb-4 border-b border-[#EAE4D8]">
               <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="w-9 h-9 rounded-lg bg-[#FDF8EE] border border-[#FDE68A] text-[#B45309] grid place-items-center shrink-0"
+                <div>
+                  <h2
+                    id="recipe-wizard-title"
+                    className="text-base font-display font-bold text-[#1C1917]"
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-                      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-                    </svg>
-                  </span>
-                  <div>
-                    <h2 id="recipe-wizard-title" className="text-base font-display font-bold text-[#1C1917]">
-                      {editingId ? "Edit Recipe" : "Add New Recipe"}
-                    </h2>
-                    <p className="text-xs text-[#57534E]">
-                      Enter recipe details, regional heritage, and nutritional guidelines.
-                    </p>
-                  </div>
+                    {editingId ? "Edit Recipe" : "Add New Recipe"}
+                  </h2>
+                  <p className="text-xs text-[#57534E] mt-0.5">
+                    Enter recipe details, regional heritage, and nutritional guidelines.
+                  </p>
                 </div>
                 <button
                   type="button"
                   aria-label="Close recipe editor"
                   onClick={requestCloseEditor}
-                  className="w-9 h-9 rounded-full bg-[#FAF7F2] border border-[#EAE4D8] hover:bg-[#F5EFE3] text-[#57534E] grid place-items-center cursor-pointer"
+                  className="w-11 h-11 rounded-full bg-[#FAF7F2] border border-[#EAE4D8] hover:bg-[#F5EFE3] text-[#57534E] grid place-items-center text-lg cursor-pointer"
                 >
                   ×
                 </button>
               </div>
 
-              <div className="mt-5 grid grid-cols-4 gap-2">
+              <div className="mt-4 grid grid-cols-4 gap-2">
                 {WIZARD_STEPS.map(([stepNum, label]) => {
                   const active = wizardStep === stepNum;
                   const done = wizardStep > stepNum;
@@ -958,11 +1225,8 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                     <button
                       key={stepNum}
                       type="button"
-                      onClick={() => {
-                        setFormError("");
-                        setWizardStep(stepNum);
-                      }}
-                      className="flex flex-col items-center text-center bg-transparent border-0 p-0 cursor-pointer"
+                      onClick={() => handleGoToWizardStep(stepNum)}
+                      className="flex flex-col items-center text-center bg-transparent border-0 p-1 cursor-pointer"
                     >
                       <span
                         className={`w-7 h-7 rounded-full grid place-items-center text-xs font-bold transition-colors tabular-nums ${
@@ -976,7 +1240,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                         {done ? "✓" : stepNum}
                       </span>
                       <span
-                        className={`mt-1.5 text-[11px] leading-tight ${
+                        className={`mt-1.5 text-xs leading-tight ${
                           active
                             ? "font-bold text-[#92400E]"
                             : done
@@ -1012,28 +1276,38 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                     </div>
                     <div className="space-y-3">
                       <div>
-                        <label htmlFor="wiz-title" className="block text-xs font-bold text-[#1C1917] mb-1">
+                        <label
+                          htmlFor="wiz-title"
+                          className="block text-xs font-bold text-[#1C1917] mb-1"
+                        >
                           Recipe title <span className="text-red-600">*</span>
                         </label>
                         <input
                           id="wiz-title"
                           type="text"
                           value={form.title}
-                          onChange={(e) => updateFormField((p) => ({ ...p, title: e.target.value }))}
+                          onChange={(e) =>
+                            updateFormField((p) => ({ ...p, title: e.target.value }))
+                          }
                           placeholder="e.g., Chicken Adobo sa Gata"
-                          className="w-full h-10 px-3 rounded-xl bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] focus:border-[#F59E0B] text-xs text-[#1C1917] outline-none"
+                          className="w-full h-10 px-3 rounded-xl bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] focus:border-[#F59E0B] text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none"
                         />
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         <div>
-                          <label htmlFor="wiz-region" className="block text-xs font-bold text-[#1C1917] mb-1">
+                          <label
+                            htmlFor="wiz-region"
+                            className="block text-xs font-bold text-[#1C1917] mb-1"
+                          >
                             Regional origin
                           </label>
                           <select
                             id="wiz-region"
                             value={form.region}
-                            onChange={(e) => updateFormField((p) => ({ ...p, region: e.target.value }))}
+                            onChange={(e) =>
+                              updateFormField((p) => ({ ...p, region: e.target.value }))
+                            }
                             className="w-full h-10 px-2.5 rounded-xl bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] text-xs text-[#1C1917] outline-none focus:border-[#F59E0B]"
                           >
                             {RECIPE_REGIONS.map((r) => (
@@ -1045,13 +1319,18 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                         </div>
 
                         <div>
-                          <label htmlFor="wiz-meal-type" className="block text-xs font-bold text-[#1C1917] mb-1">
+                          <label
+                            htmlFor="wiz-meal-type"
+                            className="block text-xs font-bold text-[#1C1917] mb-1"
+                          >
                             Meal type
                           </label>
                           <select
                             id="wiz-meal-type"
                             value={form.mealType}
-                            onChange={(e) => updateFormField((p) => ({ ...p, mealType: e.target.value }))}
+                            onChange={(e) =>
+                              updateFormField((p) => ({ ...p, mealType: e.target.value }))
+                            }
                             className="w-full h-10 px-2.5 rounded-xl bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] text-xs text-[#1C1917] outline-none focus:border-[#F59E0B]"
                           >
                             {MEAL_TYPES.map((m) => (
@@ -1063,13 +1342,18 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                         </div>
 
                         <div>
-                          <label htmlFor="wiz-difficulty" className="block text-xs font-bold text-[#1C1917] mb-1">
+                          <label
+                            htmlFor="wiz-difficulty"
+                            className="block text-xs font-bold text-[#1C1917] mb-1"
+                          >
                             Difficulty
                           </label>
                           <select
                             id="wiz-difficulty"
                             value={form.difficulty}
-                            onChange={(e) => updateFormField((p) => ({ ...p, difficulty: e.target.value }))}
+                            onChange={(e) =>
+                              updateFormField((p) => ({ ...p, difficulty: e.target.value }))
+                            }
                             className="w-full h-10 px-2.5 rounded-xl bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] text-xs text-[#1C1917] outline-none focus:border-[#F59E0B]"
                           >
                             <option value="beginner">Easy</option>
@@ -1079,7 +1363,10 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                         </div>
 
                         <div>
-                          <label htmlFor="wiz-method" className="block text-xs font-bold text-[#1C1917] mb-1">
+                          <label
+                            htmlFor="wiz-method"
+                            className="block text-xs font-bold text-[#1C1917] mb-1"
+                          >
                             Cooking method
                           </label>
                           <select
@@ -1100,16 +1387,21 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                       </div>
 
                       <div>
-                        <label htmlFor="wiz-description" className="block text-xs font-bold text-[#1C1917] mb-1">
+                        <label
+                          htmlFor="wiz-description"
+                          className="block text-xs font-bold text-[#1C1917] mb-1"
+                        >
                           Short description &amp; cultural context
                         </label>
                         <textarea
                           id="wiz-description"
                           rows={2}
                           value={form.description}
-                          onChange={(e) => updateFormField((p) => ({ ...p, description: e.target.value }))}
+                          onChange={(e) =>
+                            updateFormField((p) => ({ ...p, description: e.target.value }))
+                          }
                           placeholder="Enter short description and cultural background..."
-                          className="w-full p-3 rounded-xl bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] focus:border-[#F59E0B] text-xs text-[#1C1917] outline-none"
+                          className="w-full p-3 rounded-xl bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] focus:border-[#F59E0B] text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none"
                         />
                       </div>
                     </div>
@@ -1128,7 +1420,10 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                         ["Calories / pax", "caloriesPerServing"],
                       ].map(([lbl, key]) => (
                         <div key={key}>
-                          <label htmlFor={`wiz-${key}`} className="block text-xs font-bold text-[#1C1917] mb-1">
+                          <label
+                            htmlFor={`wiz-${key}`}
+                            className="block text-xs font-bold text-[#1C1917] mb-1"
+                          >
                             {lbl}
                           </label>
                           <input
@@ -1136,7 +1431,9 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                             type="number"
                             min={0}
                             value={form[key]}
-                            onChange={(e) => updateFormField((p) => ({ ...p, [key]: e.target.value }))}
+                            onChange={(e) =>
+                              updateFormField((p) => ({ ...p, [key]: e.target.value }))
+                            }
                             className="w-full h-10 px-2.5 rounded-xl bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] focus:border-[#F59E0B] text-xs text-[#1C1917] tabular-nums outline-none"
                           />
                         </div>
@@ -1145,13 +1442,18 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
 
                     <div className="grid grid-cols-2 gap-3 mt-3">
                       <div>
-                        <label htmlFor="wiz-spice" className="block text-xs font-bold text-[#1C1917] mb-1">
+                        <label
+                          htmlFor="wiz-spice"
+                          className="block text-xs font-bold text-[#1C1917] mb-1"
+                        >
                           Spice level
                         </label>
                         <select
                           id="wiz-spice"
                           value={form.spiceLevel}
-                          onChange={(e) => updateFormField((p) => ({ ...p, spiceLevel: e.target.value }))}
+                          onChange={(e) =>
+                            updateFormField((p) => ({ ...p, spiceLevel: e.target.value }))
+                          }
                           className="w-full h-10 px-2.5 rounded-xl bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] text-xs text-[#1C1917] outline-none focus:border-[#F59E0B]"
                         >
                           {SPICE_LEVELS.map((s) => (
@@ -1162,13 +1464,18 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                         </select>
                       </div>
                       <div>
-                        <label htmlFor="wiz-veg" className="block text-xs font-bold text-[#1C1917] mb-1">
+                        <label
+                          htmlFor="wiz-veg"
+                          className="block text-xs font-bold text-[#1C1917] mb-1"
+                        >
                           Vegetable texture
                         </label>
                         <select
                           id="wiz-veg"
                           value={form.vegTexture}
-                          onChange={(e) => updateFormField((p) => ({ ...p, vegTexture: e.target.value }))}
+                          onChange={(e) =>
+                            updateFormField((p) => ({ ...p, vegTexture: e.target.value }))
+                          }
                           className="w-full h-10 px-2.5 rounded-xl bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] text-xs text-[#1C1917] outline-none focus:border-[#F59E0B]"
                         >
                           {VEG_TEXTURES.map((v) => (
@@ -1206,7 +1513,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                             value={ing.name}
                             onChange={(e) => updateIngredient(idx, "name", e.target.value)}
                             placeholder="Ingredient name (e.g., Chicken thigh)"
-                            className="h-10 px-3 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white text-xs text-[#1C1917] outline-none focus:border-[#F59E0B]"
+                            className="h-10 px-3 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none focus:border-[#F59E0B]"
                           />
                           <div className="grid grid-cols-[1fr_1fr_36px] sm:contents gap-2">
                             <input
@@ -1215,7 +1522,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                               value={ing.quantity}
                               onChange={(e) => updateIngredient(idx, "quantity", e.target.value)}
                               placeholder="Qty"
-                              className="h-10 px-2.5 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white text-xs text-[#1C1917] outline-none focus:border-[#F59E0B]"
+                              className="h-10 px-2.5 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none focus:border-[#F59E0B]"
                             />
                             <input
                               type="text"
@@ -1223,7 +1530,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                               value={ing.unit}
                               onChange={(e) => updateIngredient(idx, "unit", e.target.value)}
                               placeholder="g / tbsp"
-                              className="h-10 px-2.5 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white text-xs text-[#1C1917] outline-none focus:border-[#F59E0B]"
+                              className="h-10 px-2.5 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none focus:border-[#F59E0B]"
                             />
                             <button
                               type="button"
@@ -1241,7 +1548,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                     <button
                       type="button"
                       onClick={addIngredientRow}
-                      className="mt-3 h-9 px-3.5 rounded-full bg-[#FDF8EE] border border-[#FDE68A] text-xs font-bold text-[#92400E] cursor-pointer"
+                      className="mt-3 h-10 px-4 rounded-full bg-[#FDF8EE] border border-[#FDE68A] text-xs font-bold text-[#92400E] cursor-pointer"
                     >
                       + Add Ingredient Row
                     </button>
@@ -1249,7 +1556,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
 
                   <div>
                     <div className="text-xs font-bold text-[#1C1917] mb-2.5">
-                      2. Dietary &amp; health condition flags
+                      2. Dietary &amp; health flags
                     </div>
                     <div className="flex flex-wrap gap-1.5 mb-3">
                       {DIETARY_TAGS.map((tag) => {
@@ -1260,7 +1567,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                             type="button"
                             aria-pressed={on}
                             onClick={() => toggleFormArray("dietaryTags", tag)}
-                            className={`px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer ${
+                            className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                               on
                                 ? "bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]"
                                 : "bg-white border-[#EAE4D8] text-[#57534E]"
@@ -1280,7 +1587,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                             type="button"
                             aria-pressed={on}
                             onClick={() => toggleFormArray("comorbidityFriendly", c.id)}
-                            className={`px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer ${
+                            className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                               on
                                 ? "bg-emerald-50 border-emerald-600 text-emerald-800"
                                 : "bg-white border-[#EAE4D8] text-[#57534E]"
@@ -1307,25 +1614,34 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                         recipe={form}
                         className="h-28"
                         roundedClass="rounded-xl"
-                        scrim="subtle"
+                        scrim="none"
                       />
                       <div className="space-y-2.5">
                         <div>
-                          <label htmlFor="wiz-img-url" className="block text-xs font-bold text-[#1C1917] mb-1">
+                          <label
+                            htmlFor="wiz-img-url"
+                            className="block text-xs font-bold text-[#1C1917] mb-1"
+                          >
                             Image URL <span className="font-normal text-[#57534E]">(optional)</span>
                           </label>
                           <input
                             id="wiz-img-url"
                             type="url"
                             value={form.imageUrl}
-                            onChange={(e) => updateFormField((p) => ({ ...p, imageUrl: e.target.value }))}
+                            onChange={(e) =>
+                              updateFormField((p) => ({ ...p, imageUrl: e.target.value }))
+                            }
                             placeholder="https://upload.wikimedia.org/..."
-                            className="w-full h-10 px-3 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white focus:border-[#F59E0B] text-xs text-[#1C1917] outline-none"
+                            className="w-full h-10 px-3 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white focus:border-[#F59E0B] text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none"
                           />
                         </div>
                         <div>
-                          <label htmlFor="wiz-img-credit" className="block text-xs font-bold text-[#1C1917] mb-1">
-                            Photo attribution credit <span className="font-normal text-[#57534E]">(optional)</span>
+                          <label
+                            htmlFor="wiz-img-credit"
+                            className="block text-xs font-bold text-[#1C1917] mb-1"
+                          >
+                            Photo attribution credit{" "}
+                            <span className="font-normal text-[#57534E]">(optional)</span>
                           </label>
                           <input
                             id="wiz-img-credit"
@@ -1335,7 +1651,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                               updateFormField((p) => ({ ...p, imageCredit: e.target.value }))
                             }
                             placeholder="Photo: Author / Wikimedia Commons (CC0)"
-                            className="w-full h-10 px-3 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white focus:border-[#F59E0B] text-xs text-[#1C1917] outline-none"
+                            className="w-full h-10 px-3 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white focus:border-[#F59E0B] text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none"
                           />
                         </div>
                       </div>
@@ -1358,7 +1674,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                             value={step}
                             onChange={(e) => updateInstruction(idx, e.target.value)}
                             placeholder={`Describe step ${idx + 1}...`}
-                            className="flex-1 p-2.5 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white focus:border-[#F59E0B] text-xs text-[#1C1917] outline-none"
+                            className="flex-1 p-2.5 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white focus:border-[#F59E0B] text-xs text-[#1C1917] placeholder:text-[#57534E] outline-none"
                           />
                           <button
                             type="button"
@@ -1374,7 +1690,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                     <button
                       type="button"
                       onClick={addInstructionRow}
-                      className="mt-3 h-9 px-3.5 rounded-full bg-[#FDF8EE] border border-[#FDE68A] text-xs font-bold text-[#92400E] cursor-pointer"
+                      className="mt-3 h-10 px-4 rounded-full bg-[#FDF8EE] border border-[#FDE68A] text-xs font-bold text-[#92400E] cursor-pointer"
                     >
                       + Add Instruction Step
                     </button>
@@ -1386,7 +1702,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
               {wizardStep === 4 && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-4 p-4 rounded-xl bg-[#FAF7F2] border border-[#EAE4D8]">
-                    <RecipeCover recipe={form} className="h-32" roundedClass="rounded-xl" />
+                    <RecipeCover recipe={form} className="h-32" roundedClass="rounded-xl" scrim="none" />
                     <div>
                       <div className="text-base font-display font-bold text-[#1C1917]">
                         {form.title || "Untitled Recipe"}
@@ -1401,7 +1717,9 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                         <span>·</span>
                         <span>{form.caloriesPerServing} kcal</span>
                         <span>·</span>
-                        <span>₱{form.estimatedCostPhp} ({form.servings} pax)</span>
+                        <span>
+                          ₱{form.estimatedCostPhp} ({form.servings} pax)
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -1445,7 +1763,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                   type="button"
                   disabled={saving}
                   onClick={requestCloseEditor}
-                  className="text-xs font-bold text-[#57534E] hover:text-[#1C1917] bg-transparent border-0 cursor-pointer"
+                  className="min-h-[40px] px-1 text-xs font-bold text-[#57534E] hover:text-[#1C1917] bg-transparent border-0 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1453,7 +1771,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                   type="button"
                   disabled={saving}
                   onClick={() => submitSave("draft")}
-                  className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer"
+                  className="min-h-[40px] px-1 text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer"
                 >
                   Save as Draft
                 </button>
@@ -1468,7 +1786,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                       setFormError("");
                       setWizardStep((s) => Math.max(1, s - 1));
                     }}
-                    className="h-9 px-4 rounded-full bg-white border border-[#D6CEC0] text-xs font-bold text-[#1C1917] cursor-pointer"
+                    className="h-10 px-4 rounded-full bg-white border border-[#D6CEC0] text-xs font-bold text-[#1C1917] cursor-pointer"
                   >
                     ‹ Back
                   </button>
@@ -1477,7 +1795,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                   <button
                     type="button"
                     onClick={handleNextWizardStep}
-                    className="h-9 px-5 rounded-full btn-amber text-xs font-bold cursor-pointer"
+                    className="h-10 px-5 rounded-full btn-amber text-xs font-bold cursor-pointer"
                   >
                     Next: {WIZARD_STEPS[wizardStep][1]} ›
                   </button>
@@ -1486,7 +1804,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
                     type="button"
                     disabled={saving}
                     onClick={() => submitSave("published")}
-                    className="h-9 px-5 rounded-full btn-amber text-xs font-bold shadow-sm disabled:opacity-55 cursor-pointer"
+                    className="h-10 px-5 rounded-full btn-amber text-xs font-bold shadow-sm disabled:opacity-55 cursor-pointer"
                   >
                     {saving ? "Publishing..." : "Publish Recipe"}
                   </button>
@@ -1497,10 +1815,7 @@ export default function AdminRecipeManager({ user, profile, initialStatusFilter 
         </div>
       )}
 
-      <RecipeDetailModal
-        recipe={previewRecipe}
-        onClose={() => setPreviewRecipe(null)}
-      />
+      <RecipeDetailModal recipe={previewRecipe} onClose={() => setPreviewRecipe(null)} />
 
       <ConfirmationModal
         isOpen={confirmState.isOpen}

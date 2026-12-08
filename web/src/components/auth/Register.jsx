@@ -140,7 +140,7 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }) {
           <input
             id="register-name"
             type="text"
-            className="w-full h-12 py-3 px-4 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white text-[0.95rem] text-[#1C1917] placeholder:text-[#78716C] outline-none hover:border-[#D6CEC0] focus:border-[#F59E0B] focus:shadow-amber-ring transition-[border-color,background-color,box-shadow] disabled:opacity-60"
+            className="w-full h-12 py-3 px-4 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white text-[0.95rem] text-[#1C1917] placeholder:text-[#57534E] outline-none hover:border-[#D6CEC0] focus:border-[#F59E0B] focus:shadow-amber-ring transition-[border-color,background-color,box-shadow] disabled:opacity-60"
             placeholder="Juan Dela Cruz"
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
@@ -175,7 +175,7 @@ export default function Register({ onRegisterSuccess, onNavigateToLogin }) {
           <input
             id="register-email"
             type="email"
-            className="w-full h-12 py-3 px-4 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white text-[0.95rem] text-[#1C1917] placeholder:text-[#78716C] outline-none hover:border-[#D6CEC0] focus:border-[#F59E0B] focus:shadow-amber-ring transition-[border-color,background-color,box-shadow] disabled:opacity-60"
+            className="w-full h-12 py-3 px-4 rounded-xl border border-[#EAE4D8] bg-[#FAF7F2] focus:bg-white text-[0.95rem] text-[#1C1917] placeholder:text-[#57534E] outline-none hover:border-[#D6CEC0] focus:border-[#F59E0B] focus:shadow-amber-ring transition-[border-color,background-color,box-shadow] disabled:opacity-60"
             placeholder="juan@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

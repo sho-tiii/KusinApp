@@ -93,7 +93,7 @@ export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigate
           <input
             id="login-email"
             type="email"
-            className="w-full h-12 py-3 px-4 bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] rounded-xl text-[0.95rem] text-[#1C1917] placeholder:text-[#78716C] outline-none hover:border-[#D6CEC0] focus:border-[#F59E0B] focus:shadow-amber-ring transition-[border-color,background-color,box-shadow] disabled:opacity-60"
+            className="w-full h-12 py-3 px-4 bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] rounded-xl text-[0.95rem] text-[#1C1917] placeholder:text-[#57534E] outline-none hover:border-[#D6CEC0] focus:border-[#F59E0B] focus:shadow-amber-ring transition-[border-color,background-color,box-shadow] disabled:opacity-60"
             placeholder="juan@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

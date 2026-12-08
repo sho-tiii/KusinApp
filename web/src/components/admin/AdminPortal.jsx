@@ -46,28 +46,6 @@ function computeExactRegionBreakdown(recipes) {
     .sort((a, b) => b.count - a.count);
 }
 
-function formatPhtNow() {
-  try {
-    const d = new Date();
-    const datePart = d.toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "Asia/Manila",
-    });
-    const timePart = d.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-      timeZone: "Asia/Manila",
-    });
-    return `${datePart}  ·  ${timePart} PHT`;
-  } catch {
-    return "KusinApp Admin · PHT";
-  }
-}
-
 function formatShortTimestamp(ts) {
   if (!ts) return "Just now";
   const d = new Date(ts);
@@ -79,6 +57,13 @@ function formatShortTimestamp(ts) {
     minute: "2-digit",
   });
 }
+
+const SECTION_TITLES = {
+  dashboard: "Dashboard",
+  recipes: "Recipe Management",
+  oversight: "Activity Logs",
+  profile: "Account & Security",
+};
 
 function NavIcon({ name }) {
   const props = {
@@ -184,8 +169,8 @@ function KpiIcon({ type }) {
 }
 
 /**
- * Admin & Super Admin Portal with strict RBAC gating, live PHT clock,
- * distinct KPI icons, and direct draft-review routing.
+ * Admin & Super Admin Portal with strict RBAC gating, distinct KPI icons,
+ * and direct draft & missing-photo review routing.
  */
 export default function AdminPortal({
   user,
@@ -196,23 +181,14 @@ export default function AdminPortal({
 }) {
   const isSuperAdmin = profile?.role === "super_admin";
   const [activeSection, setActiveSection] = useState("dashboard");
-  const [recipeStatusPreset, setRecipeStatusPreset] = useState({ status: "all", _ts: 0 });
+  const [recipePreset, setRecipePreset] = useState({ status: "all", photo: "all", _ts: 0 });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [clockText, setClockText] = useState(() => formatPhtNow());
 
   const [recipes, setRecipes] = useState([]);
   const [logs, setLogs] = useState([]);
-
-  // Live 30-second PHT clock
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setClockText(formatPhtNow());
-    }, 30000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     const unsubRecipes = subscribeRecipes(setRecipes, { includeDrafts: true });
@@ -273,14 +249,22 @@ export default function AdminPortal({
     return items;
   }, [isSuperAdmin]);
 
-  const selectSection = (id, statusFilter = "all") => {
+  const selectSection = (id, preset = {}) => {
     if (id === "oversight" && !isSuperAdmin) return;
     if (id === "recipes") {
-      setRecipeStatusPreset((prev) => ({ status: statusFilter, _ts: prev._ts + 1 }));
+      const normalized =
+        typeof preset === "string"
+          ? { status: preset, photo: "all" }
+          : { status: preset?.status || "all", photo: preset?.photo || "all" };
+      setRecipePreset((prev) => ({
+        status: normalized.status,
+        photo: normalized.photo,
+        _ts: prev._ts + 1,
+      }));
     }
     setActiveSection(id);
     setMobileNavOpen(false);
-    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "instant" });
   };
 
   const confirmSignOut = async () => {
@@ -308,15 +292,19 @@ export default function AdminPortal({
       sub: "Unique items across catalog",
       link: "Manage catalog →",
       icon: "ingredients",
-      onClick: () => selectSection("recipes", "all"),
+      onClick: () => selectSection("recipes", { status: "all", photo: "all" }),
     },
     {
       label: "Photo coverage",
       value: `${kpis.photoCoveragePct}%`,
       sub: `${kpis.withPhoto} of ${kpis.total} recipes with photo`,
-      link: "Review recipes →",
+      link: kpis.missingPhoto > 0 ? `Fix ${kpis.missingPhoto} missing →` : "View catalog →",
       icon: "photos",
-      onClick: () => selectSection("recipes", "all"),
+      onClick: () =>
+        selectSection("recipes", {
+          status: "all",
+          photo: kpis.missingPhoto > 0 ? "missing" : "all",
+        }),
     },
     isSuperAdmin
       ? {
@@ -333,9 +321,11 @@ export default function AdminPortal({
           sub: kpis.drafts > 0 ? "Awaiting publication" : "All dishes published",
           link: "Review drafts →",
           icon: "drafts",
-          onClick: () => selectSection("recipes", "draft"),
+          onClick: () => selectSection("recipes", { status: "draft", photo: "all" }),
         },
   ];
+
+  const hasAttentionItems = kpis.drafts > 0 || kpis.missingPhoto > 0;
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#1C1917] flex">
@@ -362,7 +352,7 @@ export default function AdminPortal({
             onClick={() => setSidebarCollapsed((c) => !c)}
             aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="w-8 h-8 rounded-lg text-[#57534E] hover:text-[#1C1917] hover:bg-[#FAF7F2] grid place-items-center text-xs cursor-pointer border-0 bg-transparent"
+            className="w-9 h-9 rounded-lg text-[#57534E] hover:text-[#1C1917] hover:bg-[#FAF7F2] grid place-items-center text-xs cursor-pointer border-0 bg-transparent"
           >
             {sidebarCollapsed ? "»" : "«"}
           </button>
@@ -400,7 +390,7 @@ export default function AdminPortal({
             title={sidebarCollapsed ? "Back to KusinApp Web" : undefined}
             className={`w-full flex items-center ${
               sidebarCollapsed ? "justify-center" : "gap-2 px-3"
-            } h-9 rounded-lg text-xs font-medium text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917] border-0 bg-transparent cursor-pointer`}
+            } h-10 rounded-lg text-xs font-medium text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917] border-0 bg-transparent cursor-pointer`}
           >
             <span aria-hidden="true">←</span>
             {!sidebarCollapsed && <span>KusinApp Web</span>}
@@ -411,7 +401,7 @@ export default function AdminPortal({
             title={sidebarCollapsed ? "Sign Out" : undefined}
             className={`w-full flex items-center ${
               sidebarCollapsed ? "justify-center" : "gap-2 px-3"
-            } h-9 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-50 border-0 bg-transparent cursor-pointer`}
+            } h-10 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-50 border-0 bg-transparent cursor-pointer`}
           >
             <span aria-hidden="true">⎋</span>
             {!sidebarCollapsed && <span>Sign Out</span>}
@@ -427,7 +417,7 @@ export default function AdminPortal({
           role="presentation"
         >
           <div
-            className="w-[252px] h-full bg-white p-4 flex flex-col justify-between shadow-modal"
+            className="w-[260px] h-full bg-white p-4 flex flex-col justify-between shadow-modal"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
@@ -441,7 +431,7 @@ export default function AdminPortal({
                   type="button"
                   aria-label="Close admin menu"
                   onClick={() => setMobileNavOpen(false)}
-                  className="w-8 h-8 rounded-lg bg-[#FAF7F2] text-[#57534E] border border-[#EAE4D8] cursor-pointer"
+                  className="w-11 h-11 rounded-lg bg-[#FAF7F2] text-[#57534E] border border-[#EAE4D8] cursor-pointer text-lg"
                 >
                   ×
                 </button>
@@ -452,7 +442,7 @@ export default function AdminPortal({
                     key={item.id}
                     type="button"
                     onClick={() => selectSection(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 h-10 rounded-xl text-xs cursor-pointer border-0 ${
+                    className={`w-full flex items-center gap-2.5 px-3 h-11 rounded-xl text-xs cursor-pointer border-0 ${
                       activeSection === item.id
                         ? "bg-[#F59E0B] text-[#1C1917] font-bold"
                         : "bg-transparent text-[#57534E] font-medium hover:bg-[#FAF7F2]"
@@ -468,7 +458,7 @@ export default function AdminPortal({
               <button
                 type="button"
                 onClick={onSwitchToUserPortal}
-                className="w-full h-9 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-xs font-bold text-[#1C1917] cursor-pointer"
+                className="w-full h-11 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-xs font-bold text-[#1C1917] cursor-pointer"
               >
                 ← KusinApp Web
               </button>
@@ -478,7 +468,7 @@ export default function AdminPortal({
                   setMobileNavOpen(false);
                   setLogoutModalOpen(true);
                 }}
-                className="w-full h-9 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700 cursor-pointer"
+                className="w-full h-11 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700 cursor-pointer"
               >
                 Sign Out
               </button>
@@ -490,33 +480,29 @@ export default function AdminPortal({
       {/* Right Workspace Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="sticky top-0 z-30 h-[64px] bg-white border-b border-[#EAE4D8] px-4 sm:px-7 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open admin navigation"
               aria-expanded={mobileNavOpen}
-              className="md:hidden w-9 h-9 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-[#1C1917] grid place-items-center cursor-pointer"
+              className="md:hidden w-11 h-11 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-[#1C1917] grid place-items-center cursor-pointer shrink-0"
             >
               ☰
             </button>
 
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-xs font-medium text-[#57534E] tabular-nums">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#B45309" strokeWidth="2.1" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="18" rx="2" />
-                <line x1="16" y1="2" x2="16" y2="6" />
-                <line x1="8" y1="2" x2="8" y2="6" />
-                <line x1="3" y1="10" x2="21" y2="10" />
-              </svg>
-              <span>{clockText}</span>
-            </div>
+            <span className="text-sm font-display font-bold text-[#1C1917] truncate">
+              {SECTION_TITLES[activeSection] || "Admin Portal"}
+            </span>
           </div>
 
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-2.5">
             {/* Draft Notification Bell -> routes directly to Recipe Management filtered to drafts */}
             <button
               type="button"
-              onClick={() => selectSection("recipes", kpis.drafts > 0 ? "draft" : "all")}
+              onClick={() =>
+                selectSection("recipes", { status: kpis.drafts > 0 ? "draft" : "all" })
+              }
               aria-label={
                 kpis.drafts > 0
                   ? `Review ${kpis.drafts} draft recipes`
@@ -527,14 +513,22 @@ export default function AdminPortal({
                   ? `${kpis.drafts} draft recipe(s) awaiting publish`
                   : "All recipes published"
               }
-              className="relative w-9 h-9 rounded-full hover:bg-[#FAF7F2] text-[#57534E] hover:text-[#1C1917] grid place-items-center border-0 bg-transparent cursor-pointer"
+              className="relative w-11 h-11 rounded-full hover:bg-[#FAF7F2] text-[#57534E] hover:text-[#1C1917] grid place-items-center border-0 bg-transparent cursor-pointer"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
               {kpis.drafts > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-600" />
+                <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-red-600" />
               )}
             </button>
 
@@ -544,17 +538,17 @@ export default function AdminPortal({
               onClick={() => selectSection("profile")}
               className="flex items-center gap-2.5 bg-transparent border-0 p-1 rounded-xl hover:bg-[#FAF7F2] cursor-pointer text-left"
             >
-              <div className="w-8 h-8 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 grid place-items-center text-xs font-extrabold text-[#92400E] shrink-0">
+              <div className="w-9 h-9 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 grid place-items-center text-xs font-extrabold text-[#92400E] shrink-0">
                 {initials || "A"}
               </div>
               <div className="hidden sm:block leading-tight">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-[#1C1917]">{displayName}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#92400E] text-[10.5px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#92400E] text-xs font-bold">
                     {isSuperAdmin ? "Super Admin" : "Admin"}
                   </span>
                 </div>
-                <div className="text-[11px] text-[#57534E]">
+                <div className="text-xs text-[#57534E]">
                   {isSuperAdmin ? "Platform Oversight" : "Culinary Operations"}
                 </div>
               </div>
@@ -570,11 +564,12 @@ export default function AdminPortal({
                   Dashboard
                 </h1>
                 <p className="text-xs sm:text-sm text-[#57534E] mt-0.5">
-                  Overview of KusinApp&apos;s Filipino recipe catalog, photography coverage, and operations.
+                  Overview of KusinApp&apos;s Filipino recipe catalog, photography coverage, and
+                  operations.
                 </p>
               </div>
 
-              {/* 4-Column KPI Row with Distinct Semantic Icons */}
+              {/* 4-Column KPI Row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {kpiCards.map((card) => (
                   <div
@@ -596,7 +591,7 @@ export default function AdminPortal({
                     <button
                       type="button"
                       onClick={card.onClick}
-                      className="mt-4 text-left text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                      className="mt-4 min-h-[36px] text-left text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 p-0 cursor-pointer"
                     >
                       {card.link}
                     </button>
@@ -611,89 +606,84 @@ export default function AdminPortal({
                     Needs your attention
                   </h2>
                   <p className="text-xs text-[#57534E] mt-0.5 mb-4">
-                    Items that may need review or follow-up.
+                    Actionable catalog gaps requiring review.
                   </p>
 
-                  <div className="divide-y divide-[#EAE4D8]">
-                    <div className="py-3 flex items-center justify-between gap-3">
-                      <div className="flex items-start gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                            kpis.drafts > 0 ? "bg-[#F59E0B]" : "bg-emerald-600"
-                          }`}
-                        />
-                        <div>
-                          <div className="text-xs font-bold text-[#1C1917] tabular-nums">
-                            {kpis.drafts} {kpis.drafts === 1 ? "recipe" : "recipes"} awaiting publish
-                          </div>
-                          <div className="text-xs text-[#57534E]">
-                            {kpis.drafts > 0
-                              ? "Saved as drafts, not yet visible to users"
-                              : "All recipes in the catalog are published"}
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => selectSection("recipes", kpis.drafts > 0 ? "draft" : "all")}
-                        className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer shrink-0"
+                  {!hasAttentionItems ? (
+                    <div className="py-5 px-4 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-start gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="w-6 h-6 rounded-full bg-emerald-700 text-white grid place-items-center text-xs font-bold shrink-0"
                       >
-                        Review ›
-                      </button>
-                    </div>
-
-                    <div className="py-3 flex items-center justify-between gap-3">
-                      <div className="flex items-start gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                            kpis.missingPhoto > 0 ? "bg-red-600" : "bg-emerald-600"
-                          }`}
-                        />
-                        <div>
-                          <div className="text-xs font-bold text-[#1C1917] tabular-nums">
-                            {kpis.missingPhoto} {kpis.missingPhoto === 1 ? "recipe" : "recipes"} missing cover photo
-                          </div>
-                          <div className="text-xs text-[#57534E]">
-                            {kpis.missingPhoto > 0
-                              ? "Add a Wikimedia or custom URL in Recipe Management"
-                              : "100% of catalog dishes have verified photography"}
-                          </div>
+                        ✓
+                      </span>
+                      <div>
+                        <div className="text-xs font-bold text-emerald-900">
+                          All caught up
                         </div>
+                        <p className="text-xs text-emerald-800 mt-0.5 m-0">
+                          Every recipe in the catalog is published and has verified cover
+                          photography.
+                        </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => selectSection("recipes", "all")}
-                        className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer shrink-0"
-                      >
-                        Review ›
-                      </button>
                     </div>
-
-                    {isSuperAdmin && (
-                      <div className="py-3 flex items-center justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
-                          <span aria-hidden="true" className="w-2 h-2 rounded-full mt-1.5 shrink-0 bg-[#57534E]" />
-                          <div>
-                            <div className="text-xs font-bold text-[#1C1917] tabular-nums">
-                              {kpis.logCount} content changes logged
-                            </div>
-                            <div className="text-xs text-[#57534E]">
-                              Read-only audit records synced to Firebase RTDB
+                  ) : (
+                    <div className="divide-y divide-[#EAE4D8]">
+                      {kpis.drafts > 0 && (
+                        <div className="py-3 flex items-center justify-between gap-3">
+                          <div className="flex items-start gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className="w-2 h-2 rounded-full mt-1.5 shrink-0 bg-[#F59E0B]"
+                            />
+                            <div>
+                              <div className="text-xs font-bold text-[#1C1917] tabular-nums">
+                                {kpis.drafts} {kpis.drafts === 1 ? "recipe" : "recipes"} awaiting
+                                publish
+                              </div>
+                              <div className="text-xs text-[#57534E]">
+                                Saved as drafts, not yet visible to users
+                              </div>
                             </div>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => selectSection("recipes", { status: "draft" })}
+                            className="min-h-[36px] px-2 text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer shrink-0"
+                          >
+                            Review ›
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => selectSection("oversight")}
-                          className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer shrink-0"
-                        >
-                          Review ›
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                      )}
+
+                      {kpis.missingPhoto > 0 && (
+                        <div className="py-3 flex items-center justify-between gap-3">
+                          <div className="flex items-start gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className="w-2 h-2 rounded-full mt-1.5 shrink-0 bg-red-600"
+                            />
+                            <div>
+                              <div className="text-xs font-bold text-[#1C1917] tabular-nums">
+                                {kpis.missingPhoto}{" "}
+                                {kpis.missingPhoto === 1 ? "recipe" : "recipes"} missing cover photo
+                              </div>
+                              <div className="text-xs text-[#57534E]">
+                                Add a Wikimedia or custom URL in Recipe Management
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => selectSection("recipes", { photo: "missing" })}
+                            className="min-h-[36px] px-2 text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer shrink-0"
+                          >
+                            Fix ›
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Recipes by Region */}
@@ -754,7 +744,7 @@ export default function AdminPortal({
                     <button
                       type="button"
                       onClick={() => selectSection("oversight")}
-                      className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer"
+                      className="min-h-[36px] text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer"
                     >
                       View all →
                     </button>
@@ -796,10 +786,11 @@ export default function AdminPortal({
 
           {activeSection === "recipes" && (
             <AdminRecipeManager
-              key={recipeStatusPreset._ts}
+              key={recipePreset._ts}
               user={user}
               profile={profile}
-              initialStatusFilter={recipeStatusPreset.status}
+              initialStatusFilter={recipePreset.status}
+              initialPhotoFilter={recipePreset.photo}
             />
           )}
 

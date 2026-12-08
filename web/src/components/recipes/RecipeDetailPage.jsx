@@ -2,12 +2,6 @@ import { useMemo, useState } from "react";
 import { COMORBIDITY_OPTIONS } from "../../data/starterRecipes";
 import RecipeCover from "./RecipeCover";
 
-const DIFFICULTY_META = {
-  beginner: "Easy · Beginner-Friendly",
-  intermediate: "Medium · Home Cook",
-  advanced: "Hard · Confident Cook",
-};
-
 const SHORT_DIFFICULTY = {
   beginner: "Easy",
   intermediate: "Medium",
@@ -23,17 +17,6 @@ function formatScaledQuantity(qty, multiplier) {
   if (Number.isNaN(num) || num === 0) return String(qty ?? "");
   const scaled = num * multiplier;
   return Number.isInteger(scaled) ? String(scaled) : scaled.toFixed(2).replace(/\.?0+$/, "");
-}
-
-function getHeritageLabel(region = "") {
-  const r = region.toLowerCase();
-  if (r.includes("ilocano")) return "Ilocos Heritage";
-  if (r.includes("bicol")) return "Bicol Region";
-  if (r.includes("visayan")) return "Visayan Specialty";
-  if (r.includes("kapampangan")) return "Pampanga Heritage";
-  if (r.includes("mindanao")) return "Mindanao Heritage";
-  if (r.includes("central luzon")) return "Central Luzon";
-  return "Luzon Heritage";
 }
 
 function estimateMacros(calories = 350, dietaryTags = [], cookingMethod = "") {
@@ -85,8 +68,8 @@ function getCookingTip(recipe) {
 
 /**
  * Full-page Filipino Recipe Detail view.
- * Truthful kitchen utility (Servings stat, scaled total cost, accurate macros),
- * semantic keyboard cooking checklist, and complementary meal pairings.
+ * Distilled kitchen utility: clean unobstructed hero photo, hairline-separated metadata,
+ * sticky mobile Ingredients/Steps tabs, collapsible dietary tags, and clean pairings.
  */
 export default function RecipeDetailPage(props) {
   if (!props.recipe) return null;
@@ -109,6 +92,8 @@ function RecipeDetailPageBody({
   const [checkedIngredients, setCheckedIngredients] = useState({});
   const [completedSteps, setCompletedSteps] = useState({});
   const [savingBookmark, setSavingBookmark] = useState(false);
+  const [mobileTab, setMobileTab] = useState("ingredients");
+  const [showNutritionDetails, setShowNutritionDetails] = useState(false);
 
   const multiplier = pax / baseServings;
   const totalMins = (Number(recipe.prepTimeMins) || 0) + (Number(recipe.cookTimeMins) || 0);
@@ -121,9 +106,13 @@ function RecipeDetailPageBody({
   const { prefix: titlePrefix, highlight: titleHighlight } = splitTitleHighlight(recipe.title);
   const tipText = getCookingTip(recipe);
 
+  const ingredients = recipe.ingredients || [];
+  const instructions = recipe.instructions || [];
   const completedCount = Object.values(completedSteps).filter(Boolean).length;
+  const tagCount =
+    (recipe.dietaryTags?.length || 0) + (recipe.comorbidityFriendly?.length || 0);
 
-  // Smart complementary Filipino meal pairings (avoid pairing breakfast porridge with dinner main)
+  // Smart complementary Filipino meal pairings (avoid pairing breakfast or merienda snacks with savory main)
   const companionRecipes = useMemo(() => {
     const others = allRecipes.filter((r) => r.id !== recipe.id);
     const isMainSoup = (recipe.cookingMethod || "").includes("Sabaw");
@@ -135,10 +124,12 @@ function RecipeDetailPageBody({
       const candVeg = (cand.dietaryTags || []).includes("Vegetarian");
       const candLight = (Number(cand.caloriesPerServing) || 0) <= 260;
 
-      if (!isMainBreakfast && cand.mealType === "Breakfast") score -= 3;
+      if (!isMainBreakfast && (cand.mealType === "Breakfast" || cand.mealType === "Merienda")) {
+        score -= 4;
+      }
       if (isMainBreakfast && cand.mealType === "Breakfast") score += 2;
-      if (isMainSoup && !candSoup) score += 4; // pair soup with dry/grilled/sautéed ulam
-      if (!isMainSoup && (candSoup || candVeg || candLight)) score += 4; // pair main with sabaw or veggie side
+      if (isMainSoup && !candSoup) score += 4;
+      if (!isMainSoup && (candSoup || candVeg || candLight)) score += 4;
       if (cand.region === recipe.region) score += 1;
       return { item: cand, score };
     });
@@ -157,17 +148,21 @@ function RecipeDetailPageBody({
     }
   };
 
+  const shortRegion = recipe.region?.split(" / ")[0] || "Luzon";
+  const shortMethod = recipe.cookingMethod?.split(" / ")[0] || "Lutong Bahay";
+  const shortDifficulty = SHORT_DIFFICULTY[recipe.difficulty] || "Easy";
+
   return (
-    <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-8 pt-6 pb-16">
+    <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-8 pt-5 pb-16">
       {/* Top Back link */}
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#57534E] hover:text-[#1C1917] mb-5 transition-colors cursor-pointer bg-transparent border-0 p-0"
+        className="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-bold text-[#57534E] hover:text-[#1C1917] mb-3 transition-colors cursor-pointer bg-transparent border-0 px-0"
       >
         <svg
-          width="14"
-          height="14"
+          width="15"
+          height="15"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -179,94 +174,78 @@ function RecipeDetailPageBody({
         <span>Back to recipes</span>
       </button>
 
-      {/* HERO WHITE CARD */}
-      <section className="bg-white border border-[#EAE4D8] rounded-[20px] p-5 sm:p-7 shadow-sm mb-7">
-        <div className="grid grid-cols-1 lg:grid-cols-[430px_1fr] gap-7 items-start">
-          {/* Left: Recipe Photo (priority eager LCP) */}
+      {/* HERO WHITE CARD (Clean photo, zero nested stat/method boxes) */}
+      <section className="bg-white border border-[#EAE4D8] rounded-[20px] p-5 sm:p-7 shadow-sm mb-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[430px_1fr] gap-6 sm:gap-7 items-start">
+          {/* Left: Unobstructed Dish Photo */}
           <div>
             <RecipeCover
               recipe={recipe}
-              className="h-[260px] sm:h-[340px]"
+              className="h-[240px] sm:h-[320px]"
               roundedClass="rounded-[16px]"
-              scrim="subtle"
+              scrim="none"
               priority
-            >
-              <span className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-white/95 text-[11px] font-semibold text-[#1C1917] shadow-sm">
-                {getHeritageLabel(recipe.region)}
-              </span>
-              <span className="absolute bottom-3.5 left-3.5 px-2.5 py-1 rounded-full bg-[#1C1917]/80 backdrop-blur-sm text-[11px] font-semibold text-[#FDE68A]">
-                {recipe.cookingMethod || "Lutong Bahay"}
-              </span>
-            </RecipeCover>
+            />
             {recipe.imageCredit && (
-              <p className="mt-2 text-[11px] text-[#57534E] truncate">{recipe.imageCredit}</p>
+              <p className="mt-2 text-xs text-[#57534E] truncate">{recipe.imageCredit}</p>
             )}
           </div>
 
-          {/* Right: Title, Method/Difficulty bar, Save CTA, 4 Truthful Stat Cards */}
+          {/* Right: Title, Subtle Context, Description, Hairline Facts, Save CTA */}
           <div className="flex flex-col">
-            <div className="flex flex-wrap items-center gap-2 mb-3">
-              <span className="px-3 py-1 rounded-full bg-[#FDF8EE] border border-[#FDE68A] text-[#92400E] text-xs font-semibold">
-                {recipe.region?.split(" / ")[0] || "Luzon"}
-              </span>
-              <span className="px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#EAE4D8] text-[#57534E] text-xs font-semibold">
-                {recipe.mealType || "Lunch"}
-              </span>
-              {recipe.spiceLevel && recipe.spiceLevel !== "Mild" && (
-                <span className="px-3 py-1 rounded-full bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
-                  {recipe.spiceLevel} Spice
-                </span>
-              )}
-            </div>
-
             <h1 className="text-2xl sm:text-[36px] font-display font-bold text-[#1C1917] tracking-tight leading-[1.12]">
               {titlePrefix}
               <span className="text-[#B45309]">{titleHighlight}</span>
             </h1>
 
-            <p className="mt-3 text-sm text-[#57534E] leading-relaxed">
+            <p className="mt-2 text-xs font-semibold text-[#57534E]">
+              <span>{shortRegion}</span>
+              <span className="mx-1.5" aria-hidden="true">·</span>
+              <span>{recipe.mealType || "Lunch"}</span>
+              {recipe.spiceLevel && recipe.spiceLevel !== "Mild" && (
+                <>
+                  <span className="mx-1.5" aria-hidden="true">·</span>
+                  <span className="text-[#B45309]">{recipe.spiceLevel} Spice</span>
+                </>
+              )}
+            </p>
+
+            <p className="mt-3 text-sm text-[#57534E] leading-relaxed max-w-[62ch]">
               {recipe.description}
             </p>
 
-            {/* Cream 2-column Method | Difficulty strip */}
-            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#EAE4D8] bg-[#FDF8EE] border border-[#EAE4D8] rounded-xl px-4 py-3">
-              <div className="pb-2.5 sm:pb-0 sm:pr-4 flex items-center gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className="w-8 h-8 rounded-lg bg-[#FEF3C7] text-[#B45309] grid place-items-center shrink-0"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-                    <path d="M3 11h18M5 11v2a7 7 0 0 0 14 0v-2M9 21h6" />
-                  </svg>
-                </span>
-                <div>
-                  <div className="text-[11px] font-semibold text-[#57534E]">Method</div>
-                  <div className="text-xs font-bold text-[#1C1917]">
-                    {recipe.cookingMethod || "Lutong Bahay"}
-                  </div>
-                </div>
+            {/* Hairline-Separated 4-Column Kitchen Facts (No Nested Cards) */}
+            <dl className="mt-5 pt-5 border-t border-[#EAE4D8] grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div title="Estimated Philippine wet market cost per serving">
+                <dt className="text-xs text-[#57534E]">Market Est.</dt>
+                <dd className="mt-0.5 text-sm font-bold text-[#B45309] tabular-nums">
+                  ₱{perServingCost}
+                  <span className="text-xs font-normal text-[#57534E]">/pax</span>
+                </dd>
               </div>
-              <div className="pt-2.5 sm:pt-0 sm:pl-4 flex items-center gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className="w-8 h-8 rounded-lg bg-[#FEF3C7] text-[#B45309] grid place-items-center shrink-0"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 7v5l3 2" />
-                  </svg>
-                </span>
-                <div>
-                  <div className="text-[11px] font-semibold text-[#57534E]">Difficulty</div>
-                  <div className="text-xs font-bold text-[#1C1917]">
-                    {DIFFICULTY_META[recipe.difficulty] || "Easy · Beginner-Friendly"}
-                  </div>
-                </div>
+              <div>
+                <dt className="text-xs text-[#57534E]">Prep &amp; Cook</dt>
+                <dd className="mt-0.5 text-sm font-bold text-[#1C1917] tabular-nums">
+                  {totalMins} mins
+                </dd>
               </div>
-            </div>
+              <div>
+                <dt className="text-xs text-[#57534E]">Calories</dt>
+                <dd className="mt-0.5 text-sm font-bold text-[#1C1917] tabular-nums">
+                  {recipe.caloriesPerServing}{" "}
+                  <span className="text-xs font-normal text-[#57534E]">kcal</span>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-[#57534E]">Method &amp; Level</dt>
+                <dd className="mt-0.5 text-sm font-bold text-[#1C1917]">
+                  {shortMethod} · {shortDifficulty}
+                </dd>
+              </div>
+            </dl>
 
-            {/* Save to my recipes CTA + Collection Picker */}
-            <div className="mt-5 flex flex-wrap items-center gap-3">
+            {/* Save CTA + Collection Picker */}
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 disabled={savingBookmark}
@@ -315,130 +294,99 @@ function RecipeDetailPageBody({
                 </select>
               )}
             </div>
-
-            {/* 4 Real Kitchen Stat Cards (No fabricated ratings!) */}
-            <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#EAE4D8] p-3.5">
-                <div className="text-emerald-700 mb-1.5" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-                    <rect x="2" y="6" width="20" height="12" rx="2" />
-                    <circle cx="12" cy="12" r="2.5" />
-                  </svg>
-                </div>
-                <div className="text-[11px] font-semibold text-[#57534E]">Market Est.</div>
-                <div className="mt-0.5 flex items-baseline gap-1 tabular-nums">
-                  <span className="text-sm font-bold text-[#B45309]">₱{perServingCost}</span>
-                  <span className="text-[11px] text-[#57534E]">/ pax</span>
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#EAE4D8] p-3.5">
-                <div className="text-[#B45309] mb-1.5" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-                    <circle cx="12" cy="12" r="9" />
-                    <polyline points="12 7 12 12 15 14" />
-                  </svg>
-                </div>
-                <div className="text-[11px] font-semibold text-[#57534E]">Prep &amp; Cook</div>
-                <div className="mt-0.5 text-sm font-bold text-[#1C1917] tabular-nums">
-                  {totalMins} mins
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#EAE4D8] p-3.5">
-                <div className="text-orange-700 mb-1.5" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-                    <path d="M12 2c.5 3.5-2 5.5-2 8.5a4 4 0 0 0 8 0c0-3.5-3-6.5-6-8.5z" />
-                    <path d="M9.5 14.5A2.5 2.5 0 0 0 12 17a2.5 2.5 0 0 0 2.5-2.5" />
-                  </svg>
-                </div>
-                <div className="text-[11px] font-semibold text-[#57534E]">Calories</div>
-                <div className="mt-0.5 flex items-baseline gap-1 tabular-nums">
-                  <span className="text-sm font-bold text-[#1C1917]">
-                    {recipe.caloriesPerServing}
-                  </span>
-                  <span className="text-[11px] text-[#57534E]">kcal</span>
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-[#FAF7F2] border border-[#EAE4D8] p-3.5">
-                <div className="text-[#1C1917] mb-1.5" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                    <circle cx="9" cy="7" r="4" />
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                  </svg>
-                </div>
-                <div className="text-[11px] font-semibold text-[#57534E]">Servings</div>
-                <div className="mt-0.5 flex items-baseline gap-1 tabular-nums">
-                  <span className="text-sm font-bold text-[#1C1917]">{pax} pax</span>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* 2-COLUMN BODY: INGREDIENTS + NUTRITION | STEP-BY-STEP + NANAY TIP */}
-      <section className="grid grid-cols-1 lg:grid-cols-[370px_1fr] gap-6 items-start">
-        {/* Left Column: Ingredients + Nutrition Profile */}
-        <div className="space-y-5">
+      {/* Mobile Sticky 2-Tab Switch: Ingredients | Steps */}
+      <div
+        role="tablist"
+        aria-label="Recipe cooking sections"
+        className="lg:hidden sticky top-[68px] z-20 mb-4 p-1 rounded-2xl bg-[#FAF7F2]/95 backdrop-blur-md border border-[#EAE4D8] grid grid-cols-2 gap-1 shadow-xs"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === "ingredients"}
+          onClick={() => setMobileTab("ingredients")}
+          className={`min-h-[44px] rounded-xl text-xs font-bold transition-colors cursor-pointer border-0 tabular-nums ${
+            mobileTab === "ingredients"
+              ? "bg-white text-[#1C1917] shadow-xs"
+              : "bg-transparent text-[#57534E]"
+          }`}
+        >
+          Ingredients ({ingredients.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === "steps"}
+          onClick={() => setMobileTab("steps")}
+          className={`min-h-[44px] rounded-xl text-xs font-bold transition-colors cursor-pointer border-0 tabular-nums ${
+            mobileTab === "steps"
+              ? "bg-white text-[#1C1917] shadow-xs"
+              : "bg-transparent text-[#57534E]"
+          }`}
+        >
+          Steps ({instructions.length})
+        </button>
+      </div>
+
+      {/* 2-COLUMN COOKING WORKSPACE: INGREDIENTS | STEP-BY-STEP + SIBLING NANAY TIP */}
+      <section className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-6 items-start">
+        {/* Left Column: Ingredients Checklist */}
+        <div className={mobileTab === "ingredients" ? "block" : "hidden lg:block"}>
           <div className="bg-white border border-[#EAE4D8] rounded-[20px] p-5 sm:p-6 shadow-sm">
             <div className="flex items-center justify-between gap-2 mb-2">
               <h2 className="text-base font-display font-bold text-[#1C1917]">Ingredients</h2>
-              <div className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-full bg-[#FAF7F2] border border-[#EAE4D8]">
+              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#FAF7F2] border border-[#EAE4D8]">
                 <button
                   type="button"
                   onClick={() => setPax((p) => Math.max(1, p - 1))}
                   aria-label="Decrease servings"
-                  className="w-8 h-8 rounded-full bg-white border border-[#D6CEC0] text-[#1C1917] hover:border-[#F59E0B] hover:text-[#B45309] grid place-items-center text-sm font-bold cursor-pointer press-scale"
+                  className="w-11 h-11 rounded-full bg-white border border-[#D6CEC0] text-[#1C1917] hover:border-[#F59E0B] hover:text-[#B45309] grid place-items-center text-base font-bold cursor-pointer press-scale"
                 >
                   −
                 </button>
-                <span className="text-xs font-bold text-[#1C1917] min-w-[46px] text-center tabular-nums">
+                <span className="text-xs font-bold text-[#1C1917] min-w-[52px] text-center tabular-nums">
                   {pax} pax
                 </span>
                 <button
                   type="button"
                   onClick={() => setPax((p) => Math.min(20, p + 1))}
                   aria-label="Increase servings"
-                  className="w-8 h-8 rounded-full bg-white border border-[#D6CEC0] text-[#1C1917] hover:border-[#F59E0B] hover:text-[#B45309] grid place-items-center text-sm font-bold cursor-pointer press-scale"
+                  className="w-11 h-11 rounded-full bg-white border border-[#D6CEC0] text-[#1C1917] hover:border-[#F59E0B] hover:text-[#B45309] grid place-items-center text-base font-bold cursor-pointer press-scale"
                 >
                   +
                 </button>
               </div>
             </div>
 
-            <div className="mb-4 text-xs text-[#57534E] tabular-nums">
+            <div className="mb-3 pb-3 border-b border-[#EAE4D8] text-xs text-[#57534E] tabular-nums">
               Est. total for {pax} pax:{" "}
               <strong className="font-bold text-[#B45309]">₱{scaledTotalCost}</strong>
             </div>
 
-            <div className="space-y-2">
-              {(recipe.ingredients || []).map((ing, idx) => {
+            <div className="divide-y divide-[#EAE4D8]">
+              {ingredients.map((ing, idx) => {
                 const checked = Boolean(checkedIngredients[idx]);
                 return (
                   <label
                     key={`${ing.name}-${idx}`}
-                    className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer ${
-                      checked
-                        ? "bg-emerald-50 border-emerald-200"
-                        : "bg-[#FAF7F2] border-[#EAE4D8] hover:border-[#D6CEC0]"
-                    }`}
+                    className="min-h-[44px] flex items-center justify-between gap-3 py-2.5 px-1 cursor-pointer hover:bg-[#FAF7F2]/60 transition-colors"
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="flex items-center gap-3 min-w-0">
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() =>
                           setCheckedIngredients((prev) => ({ ...prev, [idx]: !prev[idx] }))
                         }
-                        className="w-4 h-4 rounded accent-[#B45309] cursor-pointer shrink-0"
+                        className="w-5 h-5 rounded accent-emerald-700 cursor-pointer shrink-0"
                       />
                       <span
-                        className={`text-xs font-medium leading-snug ${
-                          checked ? "line-through text-[#57534E]" : "text-[#1C1917]"
+                        className={`text-sm leading-snug ${
+                          checked ? "line-through text-[#57534E]" : "text-[#1C1917] font-medium"
                         }`}
                       >
                         {ing.name}
@@ -452,162 +400,182 @@ function RecipeDetailPageBody({
               })}
             </div>
           </div>
-
-          {/* Nutrition Profile Card */}
-          <div className="bg-white border border-[#EAE4D8] rounded-[20px] p-5 sm:p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <h2 className="text-sm font-display font-bold text-[#1C1917]">Nutrition profile</h2>
-              <span className="text-xs text-[#57534E]">Per 1 serving</span>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2">
-              {[
-                [`${macros.protein}g`, "Protein"],
-                [`${macros.carbs}g`, "Carbs"],
-                [`${macros.fat}g`, "Fat"],
-                [`${macros.calories}`, "kcal"],
-              ].map(([val, lbl]) => (
-                <div
-                  key={lbl}
-                  className="rounded-xl bg-[#FAF7F2] border border-[#EAE4D8] py-3 px-1.5 text-center"
-                >
-                  <div className="text-sm font-bold text-[#1C1917] tabular-nums">{val}</div>
-                  <div className="text-[11px] font-medium text-[#57534E] mt-0.5">{lbl}</div>
-                </div>
-              ))}
-            </div>
-
-            {(recipe.dietaryTags?.length > 0 || recipe.comorbidityFriendly?.length > 0) && (
-              <div className="mt-4 pt-3.5 border-t border-[#EAE4D8] flex flex-wrap gap-1.5">
-                {(recipe.dietaryTags || []).map((tag) => (
-                  <span
-                    key={tag}
-                    className="px-2.5 py-0.5 rounded-full bg-[#FDF8EE] border border-[#FDE68A] text-[#92400E] text-[11px] font-semibold"
-                  >
-                    {tag}
-                  </span>
-                ))}
-                {(recipe.comorbidityFriendly || []).map((cid) => (
-                  <span
-                    key={cid}
-                    className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold"
-                  >
-                    ✓ {COMORBIDITY_LABELS[cid] || cid}-friendly
-                  </span>
-                ))}
-              </div>
-            )}
-
-            <p className="mt-3 text-xs text-[#57534E]">
-              Estimated values for reference only, based on standard Philippine home portions.
-            </p>
-          </div>
         </div>
 
-        {/* Right Column: Step-by-Step Instructions + Nanay's Cooking Tip */}
-        <div className="bg-white border border-[#EAE4D8] rounded-[20px] p-6 sm:p-7 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
-            <div>
-              <h2 className="text-lg font-display font-bold text-[#1C1917]">
-                Step-by-Step Instructions
-              </h2>
-              <p className="text-xs text-[#57534E] mt-0.5">
-                Tap any step as you cook to track your progress
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs font-semibold text-[#57534E] tabular-nums">
-                {completedCount}/{(recipe.instructions || []).length} done
-              </span>
-              {completedCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setCompletedSteps({})}
-                  className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 p-0 cursor-pointer"
-                >
-                  Reset
-                </button>
-              )}
-            </div>
-          </div>
-
-          <ol className="space-y-3 list-none p-0 m-0">
-            {(recipe.instructions || []).map((step, idx) => {
-              const done = Boolean(completedSteps[idx]);
-              return (
-                <li key={idx}>
+        {/* Right Column: Step-by-Step Instructions + Sibling Nanay's Tip Card */}
+        <div className={`space-y-5 ${mobileTab === "steps" ? "block" : "hidden lg:block"}`}>
+          <div className="bg-white border border-[#EAE4D8] rounded-[20px] p-5 sm:p-7 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#EAE4D8]">
+              <div>
+                <h2 className="text-lg font-display font-bold text-[#1C1917]">
+                  Step-by-Step Instructions
+                </h2>
+                <p className="text-xs text-[#57534E] mt-0.5">
+                  Tap any step as you cook to mark it done
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-semibold text-[#57534E] tabular-nums">
+                  {completedCount}/{instructions.length} done
+                </span>
+                {completedCount > 0 && (
                   <button
                     type="button"
-                    aria-pressed={done}
-                    onClick={() =>
-                      setCompletedSteps((prev) => ({ ...prev, [idx]: !prev[idx] }))
-                    }
-                    className={`w-full text-left flex items-start gap-3.5 p-3.5 rounded-xl border transition-colors cursor-pointer ${
-                      done
-                        ? "bg-emerald-50 border-emerald-200"
-                        : "bg-white border-[#EAE4D8] hover:bg-[#FAF7F2]"
-                    }`}
+                    onClick={() => setCompletedSteps({})}
+                    className="min-h-[36px] px-2 text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer"
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`w-7 h-7 rounded-full grid place-items-center text-xs font-bold shrink-0 mt-0.5 transition-colors tabular-nums ${
-                        done
-                          ? "bg-emerald-700 text-white"
-                          : "bg-[#FEF3C7] text-[#92400E]"
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <ol className="divide-y divide-[#EAE4D8] list-none p-0 m-0">
+              {instructions.map((step, idx) => {
+                const done = Boolean(completedSteps[idx]);
+                return (
+                  <li key={idx}>
+                    <button
+                      type="button"
+                      aria-pressed={done}
+                      onClick={() =>
+                        setCompletedSteps((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                      }
+                      className={`w-full min-h-[48px] text-left flex items-start gap-3.5 py-4 px-2 bg-transparent border-0 transition-colors cursor-pointer ${
+                        done ? "opacity-75" : "hover:bg-[#FAF7F2]/70"
                       }`}
                     >
-                      {done ? "✓" : idx + 1}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <div
-                        className={`text-xs font-bold mb-1 ${
-                          done ? "text-emerald-800 line-through" : "text-[#1C1917]"
+                      <span
+                        aria-hidden="true"
+                        className={`w-7 h-7 rounded-full grid place-items-center text-xs font-bold shrink-0 mt-0.5 transition-colors tabular-nums ${
+                          done
+                            ? "bg-emerald-700 text-white"
+                            : "bg-[#FEF3C7] text-[#92400E]"
                         }`}
                       >
-                        Step {idx + 1}
+                        {done ? "✓" : idx + 1}
+                      </span>
+                      <div className="flex-1 min-w-0 max-w-[65ch]">
+                        <div
+                          className={`text-xs font-bold mb-1 ${
+                            done ? "text-emerald-800 line-through" : "text-[#1C1917]"
+                          }`}
+                        >
+                          Step {idx + 1}
+                        </div>
+                        <p
+                          className={`text-sm leading-relaxed m-0 ${
+                            done ? "text-[#57534E] line-through" : "text-[#44403C]"
+                          }`}
+                        >
+                          {step}
+                        </p>
                       </div>
-                      <p
-                        className={`text-[13.5px] leading-relaxed m-0 ${
-                          done ? "text-[#57534E] line-through" : "text-[#44403C]"
-                        }`}
-                      >
-                        {step}
-                      </p>
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
 
-          {/* Nanay's Cooking Tip (clean full border + icon badge, zero side-tab border) */}
-          <div className="mt-6 rounded-xl bg-[#FDF8EE] border border-[#FDE68A] p-4 sm:p-5 flex items-start gap-3.5">
+          {/* Sibling Nanay's Cooking Tip Card (Never nested inside Steps card) */}
+          <div className="rounded-[20px] bg-[#FDF8EE] border border-[#FDE68A] p-5 flex items-start gap-3.5">
             <span
               aria-hidden="true"
               className="w-9 h-9 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#B45309] grid place-items-center shrink-0 mt-0.5"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+              >
                 <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" />
               </svg>
             </span>
-            <div>
-              <div className="text-xs font-bold text-[#1C1917] mb-1">
+            <div className="max-w-[65ch]">
+              <h3 className="text-sm font-display font-bold text-[#1C1917] mb-1">
                 Nanay&apos;s Cooking Tip
-              </div>
-              <p className="text-xs sm:text-[13px] text-[#57534E] leading-relaxed m-0">{tipText}</p>
+              </h3>
+              <p className="text-sm text-[#57534E] leading-relaxed m-0">{tipText}</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* COMPLETE YOUR MEAL (Complementary 4-Card Companion Grid) */}
+      {/* COLLAPSIBLE NUTRITION & DIETARY SUMMARY (Below cooking content, collapsed by default) */}
+      <section className="mt-6 bg-white border border-[#EAE4D8] rounded-[20px] p-5 sm:px-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-display font-bold text-[#1C1917]">
+              Nutrition &amp; Dietary Info{" "}
+              <span className="font-sans font-normal text-xs text-[#57534E]">(per serving)</span>
+            </h2>
+            <p className="mt-1 text-xs text-[#57534E] tabular-nums">
+              <strong className="text-[#1C1917]">{macros.calories} kcal</strong>
+              <span className="mx-1.5" aria-hidden="true">·</span>
+              Protein <strong className="text-[#1C1917]">{macros.protein}g</strong>
+              <span className="mx-1.5" aria-hidden="true">·</span>
+              Carbs <strong className="text-[#1C1917]">{macros.carbs}g</strong>
+              <span className="mx-1.5" aria-hidden="true">·</span>
+              Fat <strong className="text-[#1C1917]">{macros.fat}g</strong>
+            </p>
+          </div>
+
+          {tagCount > 0 && (
+            <button
+              type="button"
+              aria-expanded={showNutritionDetails}
+              onClick={() => setShowNutritionDetails((v) => !v)}
+              className="min-h-[44px] px-4 rounded-full bg-[#FAF7F2] hover:bg-[#F5EFE3] border border-[#EAE4D8] text-xs font-bold text-[#1C1917] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <span>
+                {showNutritionDetails
+                  ? "Hide dietary & health tags"
+                  : `Show dietary & health tags (${tagCount})`}
+              </span>
+              <span aria-hidden="true">{showNutritionDetails ? "▴" : "▾"}</span>
+            </button>
+          )}
+        </div>
+
+        {showNutritionDetails && tagCount > 0 && (
+          <div className="mt-4 pt-4 border-t border-[#EAE4D8] space-y-3 motion-panel">
+            <div className="flex flex-wrap gap-2">
+              {(recipe.dietaryTags || []).map((tag) => (
+                <span
+                  key={tag}
+                  className="px-3 py-1 rounded-full bg-[#FDF8EE] border border-[#FDE68A] text-[#92400E] text-xs font-semibold"
+                >
+                  {tag}
+                </span>
+              ))}
+              {(recipe.comorbidityFriendly || []).map((cid) => (
+                <span
+                  key={cid}
+                  className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold"
+                >
+                  ✓ {COMORBIDITY_LABELS[cid] || cid}-friendly
+                </span>
+              ))}
+            </div>
+            <p className="text-xs text-[#57534E] m-0">
+              Estimated values for reference only, based on standard Philippine home portions.
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* COMPLETE YOUR MEAL (Clean 4-Card Companion Grid, Zero Photo Badges) */}
       {companionRecipes.length > 0 && (
         <section className="mt-12 pt-10 border-t border-[#EAE4D8]">
           <h2 className="text-xl sm:text-2xl font-display font-bold text-[#1C1917] tracking-tight">
             Complete Your <span className="text-[#B45309]">Meal</span>
           </h2>
           <p className="mt-1.5 text-sm text-[#57534E] max-w-[540px]">
-            Balance your hapag-kainan with a refreshing vegetable side, a comforting sabaw, or a complementary dish.
+            Balance your hapag-kainan with a vegetable side, comforting sabaw, or complementary dish.
           </p>
 
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -615,7 +583,9 @@ function RecipeDetailPageBody({
               const mins = (Number(item.prepTimeMins) || 0) + (Number(item.cookTimeMins) || 0);
               const perPax = Math.max(
                 15,
-                Math.round((Number(item.estimatedCostPhp) || 0) / Math.max(1, Number(item.servings) || 2))
+                Math.round(
+                  (Number(item.estimatedCostPhp) || 0) / Math.max(1, Number(item.servings) || 2)
+                )
               );
               return (
                 <article
@@ -624,42 +594,27 @@ function RecipeDetailPageBody({
                 >
                   <RecipeCover
                     recipe={item}
-                    className="h-[144px]"
+                    className="h-[152px]"
                     roundedClass="rounded-none"
-                    scrim="subtle"
+                    scrim="none"
                     imgClassName="group-hover:scale-105"
-                  >
-                    <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/95 text-[11px] font-semibold text-[#1C1917] shadow-sm">
-                      {item.mealType || "Side Dish"}
-                    </span>
-                    <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-[#1C1917]/80 text-[11px] font-semibold text-[#FDE68A] tabular-nums">
-                      {item.caloriesPerServing} kcal
-                    </span>
-                  </RecipeCover>
-                  <div className="p-3.5 flex-1 flex flex-col justify-between">
-                    <div>
-                      <h3 className="text-[14px] font-display font-bold text-[#1C1917] leading-snug line-clamp-1">
-                        <button
-                          type="button"
-                          onClick={() => onSelectRecipe?.(item)}
-                          className="text-left bg-transparent border-0 p-0 text-inherit font-inherit cursor-pointer group-hover:text-[#B45309] transition-colors after:content-[''] after:absolute after:inset-0"
-                        >
-                          {item.title}
-                        </button>
-                      </h3>
-                      <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[#57534E] tabular-nums">
-                        <span>{mins} mins</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{SHORT_DIFFICULTY[item.difficulty] || "Easy"}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-semibold text-[#B45309]">₱{perPax}/pax</span>
-                      </div>
-                    </div>
-                    <div
-                      aria-hidden="true"
-                      className="mt-3 text-xs font-bold text-[#1C1917] group-hover:text-[#B45309]"
-                    >
-                      View recipe →
+                  />
+                  <div className="p-4 flex-1 flex flex-col justify-between gap-1.5">
+                    <h3 className="text-[15px] font-display font-bold text-[#1C1917] leading-snug line-clamp-1">
+                      <button
+                        type="button"
+                        onClick={() => onSelectRecipe?.(item)}
+                        className="text-left bg-transparent border-0 p-0 text-inherit font-inherit cursor-pointer group-hover:text-[#B45309] transition-colors after:content-[''] after:absolute after:inset-0"
+                      >
+                        {item.title}
+                      </button>
+                    </h3>
+                    <div className="flex items-center gap-1.5 text-xs text-[#57534E] tabular-nums">
+                      <span>{mins} mins</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{item.caloriesPerServing} kcal</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-bold text-[#B45309]">₱{perPax}/pax</span>
                     </div>
                   </div>
                 </article>

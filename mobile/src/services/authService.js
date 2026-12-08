@@ -326,14 +326,23 @@ export async function saveMobileOnboarding(uid, data) {
   const targetUid = currentUser?.uid || uid;
   if (!targetUid) throw new Error("You need to be signed in to save your kusina setup.");
 
-  const age = parseInt(data.age, 10);
-  const height = parseFloat(data.heightCm);
-  const weight = parseFloat(data.weightKg);
-  if (!data.gender) throw new Error("Please select your biological sex option.");
-  if (!age || age < 10 || age > 120) throw new Error("Please enter a valid age between 10 and 120.");
-  if (!height || height < 50 || height > 250) throw new Error("Please enter a valid height between 50 and 250 cm.");
-  if (!weight || weight < 20 || weight > 300) throw new Error("Please enter a valid weight between 20 and 300 kg.");
-  if (!data.weightGoal) throw new Error("Please select your weight goal (Maintain, Gain, or Lose).");
+  const hasAge = String(data.age ?? "").trim() !== "";
+  const hasHeight = String(data.heightCm ?? "").trim() !== "";
+  const hasWeight = String(data.weightKg ?? "").trim() !== "";
+
+  const age = hasAge ? parseInt(data.age, 10) : 0;
+  const height = hasHeight ? parseFloat(data.heightCm) : 0;
+  const weight = hasWeight ? parseFloat(data.weightKg) : 0;
+
+  if (hasAge && (Number.isNaN(age) || age < 10 || age > 120)) {
+    throw new Error("Please enter a valid age between 10 and 120.");
+  }
+  if (hasHeight && (Number.isNaN(height) || height < 50 || height > 250)) {
+    throw new Error("Please enter a valid height between 50 and 250 cm.");
+  }
+  if (hasWeight && (Number.isNaN(weight) || weight < 20 || weight > 300)) {
+    throw new Error("Please enter a valid weight between 20 and 300 kg.");
+  }
 
   const household = HOUSEHOLD_TO_PERSONA[data.household] || HOUSEHOLD_TO_PERSONA.just_me;
   const goals = Array.isArray(data.goals) ? data.goals : [];
@@ -341,8 +350,12 @@ export async function saveMobileOnboarding(uid, data) {
     ? "health_targeted_eater"
     : household.userPersona;
 
-  const { bmi, category: bmiCategory } = calculateBMI(height, weight);
-  const bmr = calculateBMR(weight, height, age, data.gender);
+  const { bmi, category: bmiCategory } =
+    height > 0 && weight > 0 ? calculateBMI(height, weight) : { bmi: 0, category: "Not set" };
+  const bmr =
+    height > 0 && weight > 0 && age > 0
+      ? calculateBMR(weight, height, age, data.gender || "other")
+      : 0;
 
   const comorbidities =
     Array.isArray(data.comorbidities) && data.comorbidities.length > 0
@@ -357,13 +370,13 @@ export async function saveMobileOnboarding(uid, data) {
 
   const payload = {
     age,
-    gender: data.gender,
+    gender: data.gender || "",
     heightCm: height,
     weightKg: weight,
     bmi,
     bmiCategory,
     bmr,
-    weightGoal: data.weightGoal,
+    weightGoal: data.weightGoal || "maintain",
     comorbidities,
     userPersona,
     householdSize: household.householdSize,

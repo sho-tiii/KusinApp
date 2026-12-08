@@ -3,7 +3,6 @@ import {
   Animated,
   Easing,
   Image,
-  Modal,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -13,13 +12,14 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { colors, shadow } from "../theme";
+import { colors } from "../theme";
 import {
   BackButton,
   ConfirmationModal,
   FadeIn,
   Icon,
   PrimaryButton,
+  SAFE_TOP_PAD,
   StepIndicator,
 } from "../components/ui";
 import { calculateBMI, saveMobileOnboarding } from "../services/authService";
@@ -92,7 +92,13 @@ const WEIGHT_GOALS = [
   { id: "lose", label: "Lose", icon: "fire" },
 ];
 
-export default function OnboardingScreen({ user, profile, onExit, onDone }) {
+/**
+ * 4-Step Kusina Profile Setup (US-03):
+ * - Persistent top-right Skip button across all 4 steps.
+ * - Plain-language health labels, collapsible Cooking Methods in Step 3,
+ *   and inline optional numeric body inputs in Step 4 with live BMI calculation.
+ */
+export default function OnboardingScreen({ user, profile, onExit, onSkip, onDone }) {
   const { width } = useWindowDimensions();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -151,7 +157,7 @@ export default function OnboardingScreen({ user, profile, onExit, onDone }) {
   useEffect(() => {
     Animated.timing(slide, {
       toValue: step,
-      duration: 360,
+      duration: 320,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -182,33 +188,11 @@ export default function OnboardingScreen({ user, profile, onExit, onDone }) {
         setErrorModal({
           title: "Complete Your Cooking Style",
           message:
-            "Please select your cooking skill, preferred vegetable texture, and spice tolerance before continuing.",
+            "Please select your cooking experience, vegetable texture, and spice comfort before continuing.",
         });
         return;
       }
       setStep(3);
-      return;
-    }
-
-    if (!data.gender) {
-      setErrorModal({
-        title: "Biological Sex Required",
-        message: "Please select an option so we can estimate your daily calorie baseline.",
-      });
-      return;
-    }
-    if (!data.age || !data.heightCm || !data.weightKg) {
-      setErrorModal({
-        title: "Body Metrics Required",
-        message: "Please tap Age, Height, and Weight to enter your body measurements.",
-      });
-      return;
-    }
-    if (!data.weightGoal) {
-      setErrorModal({
-        title: "Select a Weight Goal",
-        message: "Please choose whether you want to Maintain, Gain, or Lose weight.",
-      });
       return;
     }
 
@@ -229,7 +213,7 @@ export default function OnboardingScreen({ user, profile, onExit, onDone }) {
     "You can update this anytime in Profile",
     "You can customize your preferences anytime in Profile",
     "Used to match recipes to how you like to cook",
-    "You can customize your preferences anytime in Profile",
+    "Body measurements are optional — fill them in for BMI & calorie targets",
   ];
 
   return (
@@ -237,6 +221,16 @@ export default function OnboardingScreen({ user, profile, onExit, onDone }) {
       <View style={styles.topRow}>
         <BackButton onPress={back} />
         <StepIndicator step={step + 1} total={4} />
+        <TouchableOpacity
+          onPress={onSkip || onExit}
+          disabled={saving}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="Skip setup for now"
+          style={styles.skipBtn}
+        >
+          <Text style={styles.skipTxt}>Skip</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={{ flex: 1, overflow: "hidden" }}>
@@ -279,7 +273,7 @@ export default function OnboardingScreen({ user, profile, onExit, onDone }) {
         </Animated.View>
       </View>
 
-      <View style={{ paddingHorizontal: 24, paddingBottom: 10 }}>
+      <View style={{ paddingHorizontal: 24, paddingBottom: 12 }}>
         <PrimaryButton
           title={step === 3 ? "Finish Setup" : "Continue"}
           onPress={next}
@@ -310,26 +304,31 @@ function HouseholdStep({ value, onChange, active }) {
       <Text style={styles.subtitle}>
         Help us customize homestyle recipes and portion sizes for your home.
       </Text>
-      {HOUSEHOLDS.map((h, i) => (
-        <FadeIn key={h.id + active} delay={active ? 80 + i * 90 : 0}>
-          <TouchableOpacity
-            activeOpacity={0.82}
-            onPress={() => onChange(h.id)}
-            style={[
-              styles.householdCard,
-              value === h.id ? styles.cardActive : styles.cardInactive,
-            ]}
-          >
-            <View style={styles.householdImgBox}>
-              <Image source={h.image} style={{ width: 68, height: 68 }} resizeMode="contain" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>{h.title}</Text>
-              <Text style={styles.cardDesc}>{h.desc}</Text>
-            </View>
-          </TouchableOpacity>
-        </FadeIn>
-      ))}
+      {HOUSEHOLDS.map((h, i) => {
+        const selected = value === h.id;
+        return (
+          <FadeIn key={h.id + active} delay={active ? 60 + i * 70 : 0}>
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={() => onChange(h.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              style={[
+                styles.householdCard,
+                selected ? styles.cardActive : styles.cardInactive,
+              ]}
+            >
+              <View style={styles.householdImgBox}>
+                <Image source={h.image} style={{ width: 68, height: 68 }} resizeMode="contain" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>{h.title}</Text>
+                <Text style={styles.cardDesc}>{h.desc}</Text>
+              </View>
+            </TouchableOpacity>
+          </FadeIn>
+        );
+      })}
     </ScrollView>
   );
 }
@@ -339,7 +338,7 @@ function HouseholdStep({ value, onChange, active }) {
 function GoalsStep({ data, toggleIn, toggleComorbidity, active }) {
   return (
     <ScrollView contentContainerStyle={styles.stepScroll} showsVerticalScrollIndicator={false}>
-      <Text style={styles.screenTitle}>Set your goals & diet</Text>
+      <Text style={styles.screenTitle}>Set your goals &amp; diet</Text>
       <Text style={styles.subtitle}>
         Tailor your Pinoy meal plans to your eating profile, allergies, and health needs.
       </Text>
@@ -348,15 +347,17 @@ function GoalsStep({ data, toggleIn, toggleComorbidity, active }) {
         {GOALS.map((g, i) => {
           const sel = data.goals.includes(g.id);
           return (
-            <FadeIn key={g.id + active} delay={active ? 60 + i * 50 : 0} style={styles.gridItem}>
+            <FadeIn key={g.id + active} delay={active ? 50 + i * 40 : 0} style={styles.gridItem}>
               <TouchableOpacity
                 activeOpacity={0.82}
                 onPress={() => toggleIn("goals", g.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: sel }}
                 style={[styles.goalCard, sel ? styles.cardActive : styles.cardInactive]}
               >
                 <Icon
                   name={g.icon}
-                  size={26}
+                  size={25}
                   color={sel ? colors.primaryDark : colors.inkSubtle}
                 />
                 <Text style={[styles.goalText, sel && { color: colors.ink, fontWeight: "700" }]}>
@@ -368,7 +369,7 @@ function GoalsStep({ data, toggleIn, toggleComorbidity, active }) {
         })}
       </View>
 
-      <Text style={styles.sectionLabel}>DIETARY RESTRICTIONS & ALLERGIES</Text>
+      <Text style={styles.sectionLabel}>Dietary restrictions &amp; allergies</Text>
       <View style={styles.chips}>
         {DIETS.map((d) => {
           const sel = data.dietaryRestrictions.includes(d);
@@ -377,6 +378,8 @@ function GoalsStep({ data, toggleIn, toggleComorbidity, active }) {
               key={d}
               activeOpacity={0.82}
               onPress={() => toggleIn("dietaryRestrictions", d)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: sel }}
               style={[styles.chip, sel && styles.chipSel]}
             >
               {sel ? (
@@ -390,9 +393,7 @@ function GoalsStep({ data, toggleIn, toggleComorbidity, active }) {
         })}
       </View>
 
-      <Text style={[styles.sectionLabel, { marginTop: 18 }]}>
-        HEALTH CONDITIONS (COMORBIDITIES)
-      </Text>
+      <Text style={[styles.sectionLabel, { marginTop: 18 }]}>Health &amp; medical needs</Text>
       <View style={styles.chips}>
         {COMORBIDITIES.map((c) => {
           const sel = data.comorbidities.includes(c.id);
@@ -401,6 +402,8 @@ function GoalsStep({ data, toggleIn, toggleComorbidity, active }) {
               key={c.id}
               activeOpacity={0.82}
               onPress={() => toggleComorbidity(c.id)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: sel }}
               style={[styles.chip, sel && styles.chipSel]}
             >
               {sel ? (
@@ -420,14 +423,18 @@ function GoalsStep({ data, toggleIn, toggleComorbidity, active }) {
 /* --------------------------- Step 3 (US-03 Cooking Style) --------------------------- */
 
 function CookingStyleStep({ data, set, toggleIn }) {
+  const [showMethods, setShowMethods] = useState(
+    () => Array.isArray(data.preferredMethods) && data.preferredMethods.length > 0
+  );
+
   return (
     <ScrollView contentContainerStyle={styles.stepScroll} showsVerticalScrollIndicator={false}>
       <Text style={styles.screenTitle}>Your cooking style</Text>
       <Text style={styles.subtitle}>
-        Tell us how you like your vegetables cooked, spice comfort, and favorite cooking methods.
+        Tell us how you like your vegetables cooked and your comfort with spice.
       </Text>
 
-      <Text style={styles.sectionLabel}>COOKING EXPERIENCE</Text>
+      <Text style={styles.sectionLabel}>Cooking experience</Text>
       <View style={styles.gridRow}>
         {COOKING_SKILLS.map((sk) => {
           const sel = data.cookingSkill === sk.id;
@@ -436,6 +443,8 @@ function CookingStyleStep({ data, set, toggleIn }) {
               key={sk.id}
               activeOpacity={0.82}
               onPress={() => set({ cookingSkill: sk.id })}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: sel }}
               style={[
                 styles.gridCell,
                 styles.styleCard,
@@ -451,7 +460,7 @@ function CookingStyleStep({ data, set, toggleIn }) {
         })}
       </View>
 
-      <Text style={styles.sectionLabel}>HOW DO YOU LIKE YOUR VEGETABLES COOKED?</Text>
+      <Text style={styles.sectionLabel}>Preferred vegetable texture</Text>
       <View style={styles.gridRow}>
         {VEG_TEXTURES.map((tex) => {
           const sel = data.vegTexture === tex;
@@ -460,22 +469,22 @@ function CookingStyleStep({ data, set, toggleIn }) {
               key={tex}
               activeOpacity={0.82}
               onPress={() => set({ vegTexture: tex })}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: sel }}
               style={[
                 styles.gridCell,
                 styles.styleCard,
                 sel ? styles.cardActive : styles.cardInactive,
               ]}
             >
-              <Text style={[styles.styleTitle, sel && { color: colors.primaryDark }]}>
-                {tex}
-              </Text>
+              <Text style={[styles.styleTitle, sel && { color: colors.primaryDark }]}>{tex}</Text>
               <Text style={styles.styleDesc}>{VEG_DESC[tex]}</Text>
             </TouchableOpacity>
           );
         })}
       </View>
 
-      <Text style={styles.sectionLabel}>SPICE TOLERANCE</Text>
+      <Text style={styles.sectionLabel}>Spice tolerance</Text>
       <View style={styles.gridRow}>
         {SPICE_LEVELS.map((sp) => {
           const sel = data.spiceLevel === sp;
@@ -484,9 +493,11 @@ function CookingStyleStep({ data, set, toggleIn }) {
               key={sp}
               activeOpacity={0.82}
               onPress={() => set({ spiceLevel: sp })}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: sel }}
               style={[
                 styles.gridCell,
-                { paddingVertical: 12 },
+                { paddingVertical: 14 },
                 sel ? styles.cardActive : styles.cardInactive,
               ]}
             >
@@ -496,41 +507,64 @@ function CookingStyleStep({ data, set, toggleIn }) {
         })}
       </View>
 
-      <Text style={styles.sectionLabel}>PREFERRED COOKING METHODS (OPTIONAL)</Text>
-      <View style={styles.chips}>
-        {COOKING_METHODS.map((m) => {
-          const sel = data.preferredMethods.includes(m);
-          return (
-            <TouchableOpacity
-              key={m}
-              activeOpacity={0.82}
-              onPress={() => toggleIn("preferredMethods", m)}
-              style={[styles.chip, sel && styles.chipSel]}
-            >
-              {sel ? (
-                <Icon name="check" size={12} color={colors.primaryDark} style={{ marginRight: 5 }} />
-              ) : null}
-              <Text style={[styles.chipText, sel && { color: colors.primaryDark, fontWeight: "700" }]}>
-                {m}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {/* Collapsible Optional Preferred Cooking Methods */}
+      <TouchableOpacity
+        onPress={() => setShowMethods((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showMethods }}
+        style={styles.collapseHeader}
+      >
+        <Text style={styles.collapseHeaderTxt}>
+          Preferred cooking methods (optional)
+          {data.preferredMethods.length > 0 ? ` · ${data.preferredMethods.length}` : ""}
+        </Text>
+        <Text style={styles.collapseArrow}>{showMethods ? "▴" : "▾"}</Text>
+      </TouchableOpacity>
+
+      {showMethods ? (
+        <View style={[styles.chips, { marginTop: 10 }]}>
+          {COOKING_METHODS.map((m) => {
+            const sel = data.preferredMethods.includes(m);
+            return (
+              <TouchableOpacity
+                key={m}
+                activeOpacity={0.82}
+                onPress={() => toggleIn("preferredMethods", m)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: sel }}
+                style={[styles.chip, sel && styles.chipSel]}
+              >
+                {sel ? (
+                  <Icon
+                    name="check"
+                    size={12}
+                    color={colors.primaryDark}
+                    style={{ marginRight: 5 }}
+                  />
+                ) : null}
+                <Text
+                  style={[styles.chipText, sel && { color: colors.primaryDark, fontWeight: "700" }]}
+                >
+                  {m}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
 
-/* --------------------------- Step 4 (Health Goals) --------------------------- */
+/* --------------------------- Step 4 (Health Goals — Inline Inputs) --------------------------- */
 
 function HealthStep({ data, set }) {
-  const [editing, setEditing] = useState(null);
   const { bmi } = useMemo(
     () => calculateBMI(data.heightCm, data.weightKg),
     [data.heightCm, data.weightKg]
   );
   const range = !bmi
-    ? { label: "Enter height & weight", fg: colors.inkSubtle }
+    ? { label: "Optional — enter height & weight", fg: colors.inkSubtle }
     : bmi < 18.5
     ? { label: "Underweight", fg: "#1D4ED8" }
     : bmi < 25
@@ -540,13 +574,18 @@ function HealthStep({ data, set }) {
     : { label: "Obese", fg: colors.red };
 
   return (
-    <ScrollView contentContainerStyle={styles.stepScroll} showsVerticalScrollIndicator={false}>
-      <Text style={styles.screenTitle}>Let's set your health goals</Text>
+    <ScrollView
+      contentContainerStyle={styles.stepScroll}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Text style={styles.screenTitle}>Your health goals</Text>
       <Text style={styles.subtitle}>
-        We'll use this to work out your daily calories. You can change it anytime.
+        Optional — enter your measurements if you want personalized daily calorie and BMI guidance.
       </Text>
 
       {/* Row 1: Biological Sex */}
+      <Text style={styles.sectionLabel}>Biological sex (optional)</Text>
       <View style={styles.gridRow}>
         {[
           ["female", "Female", "gender-female"],
@@ -559,6 +598,8 @@ function HealthStep({ data, set }) {
               key={id}
               activeOpacity={0.82}
               onPress={() => set({ gender: id })}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: sel }}
               style={[
                 styles.gridCell,
                 styles.genderBox,
@@ -576,38 +617,52 @@ function HealthStep({ data, set }) {
         })}
       </View>
 
-      {/* Row 2: Metrics */}
+      {/* Row 2: Direct Inline Numeric Inputs (No Extra Modals!) */}
+      <Text style={styles.sectionLabel}>Body measurements (optional)</Text>
       <View style={styles.gridRow}>
         {[
-          ["age", "AGE", "yrs"],
-          ["heightCm", "HEIGHT", "cm"],
-          ["weightKg", "WEIGHT", "kg"],
-        ].map(([key, label, unit]) => {
-          const hasVal = Boolean(data[key]);
+          { key: "age", label: "Age", unit: "yrs", placeholder: "25", integerOnly: true },
+          { key: "heightCm", label: "Height", unit: "cm", placeholder: "165", integerOnly: false },
+          { key: "weightKg", label: "Weight", unit: "kg", placeholder: "60", integerOnly: false },
+        ].map((field) => {
+          const hasVal = Boolean(data[field.key]);
           return (
-            <TouchableOpacity
-              key={key}
-              activeOpacity={0.82}
-              onPress={() => setEditing(key)}
+            <View
+              key={field.key}
               style={[
                 styles.gridCell,
-                styles.metricBox,
+                styles.metricInputBox,
                 hasVal && { borderColor: colors.primary, backgroundColor: "#FFFBEB" },
               ]}
             >
-              <Text style={styles.metricLabel}>{label}</Text>
-              <Text style={[styles.metricValue, !hasVal && { color: colors.inkSubtle }]}>
-                {hasVal ? data[key] : "—"} <Text style={styles.metricUnit}>{unit}</Text>
+              <Text style={styles.metricLabel}>
+                {field.label} ({field.unit})
               </Text>
-            </TouchableOpacity>
+              <TextInput
+                value={data[field.key]}
+                onChangeText={(t) =>
+                  set({
+                    [field.key]: field.integerOnly
+                      ? t.replace(/[^0-9]/g, "").slice(0, 3)
+                      : t.replace(/[^0-9.]/g, "").slice(0, 5),
+                  })
+                }
+                keyboardType={field.integerOnly ? "number-pad" : "decimal-pad"}
+                placeholder={field.placeholder}
+                placeholderTextColor="#78716C"
+                accessibilityLabel={`${field.label} in ${field.unit}`}
+                style={styles.inlineMetricInput}
+              />
+            </View>
           );
         })}
       </View>
 
-      {/* Row 3: BMI Card */}
+      {/* Row 3: Live BMI Card */}
       <BmiCard bmi={bmi} range={range} />
 
       {/* Row 4: Weight Goal */}
+      <Text style={styles.sectionLabel}>Weight goal</Text>
       <View style={styles.gridRow}>
         {WEIGHT_GOALS.map((g) => {
           const sel = data.weightGoal === g.id;
@@ -616,6 +671,8 @@ function HealthStep({ data, set }) {
               key={g.id}
               activeOpacity={0.82}
               onPress={() => set({ weightGoal: g.id })}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: sel }}
               style={[
                 styles.gridCell,
                 styles.goalBox,
@@ -632,16 +689,6 @@ function HealthStep({ data, set }) {
           );
         })}
       </View>
-
-      <MetricEditor
-        field={editing}
-        value={editing ? data[editing] : ""}
-        onClose={() => setEditing(null)}
-        onSave={(v) => {
-          set({ [editing]: String(v) });
-          setEditing(null);
-        }}
-      />
     </ScrollView>
   );
 }
@@ -681,7 +728,7 @@ function BmiCard({ bmi, range }) {
         </View>
       </View>
 
-      <View style={{ marginTop: 16 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      <View style={{ marginTop: 14 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {bmi > 0 ? (
           <Animated.View
             style={[styles.marker, { transform: [{ translateX: Animated.subtract(pos, 6) }] }]}
@@ -710,103 +757,28 @@ function BmiCard({ bmi, range }) {
           ))}
         </View>
       </View>
-      <Text style={styles.disclaimer}>ⓘ A guide, not a medical diagnosis.</Text>
+      <Text style={styles.disclaimer}>A general guide, not a medical diagnosis.</Text>
     </View>
   );
 }
 
-const LIMITS = {
-  age: { min: 10, max: 120, step: 1, defaultVal: 25, label: "Age", unit: "yrs", integerOnly: true },
-  heightCm: { min: 50, max: 250, step: 1, defaultVal: 165, label: "Height", unit: "cm" },
-  weightKg: { min: 20, max: 300, step: 1, defaultVal: 60, label: "Weight", unit: "kg" },
-};
-
-function MetricEditor({ field, value, onClose, onSave }) {
-  const lim = field ? LIMITS[field] : null;
-  const [text, setText] = useState("");
-
-  useEffect(() => {
-    if (!field || !lim) return;
-    setText(value ? String(value) : String(lim.defaultVal));
-  }, [value, field, lim]);
-
-  if (!field || !lim) return null;
-
-  const num = lim.integerOnly ? parseInt(text, 10) || 0 : parseFloat(text) || 0;
-  const bump = (d) =>
-    setText(String(Math.min(lim.max, Math.max(lim.min, (num || lim.defaultVal) + d))));
-  const valid = num >= lim.min && num <= lim.max;
-
-  return (
-    <Modal transparent animationType="fade" visible onRequestClose={onClose}>
-      <TouchableOpacity activeOpacity={1} onPress={onClose} style={styles.modalBg}>
-        <TouchableOpacity activeOpacity={1} onPress={() => {}} style={styles.modalCard}>
-          <View style={styles.modalHeaderRow}>
-            <Text style={styles.modalTitle}>Set {lim.label}</Text>
-            <TouchableOpacity
-              onPress={onClose}
-              style={styles.modalCloseBtn}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Icon name="close" size={18} color={colors.inkMuted} />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.stepperRow}>
-            <TouchableOpacity onPress={() => bump(-lim.step)} style={styles.stepBtn}>
-              <Icon name="minus" size={20} color={colors.ink} />
-            </TouchableOpacity>
-            <TextInput
-              value={text}
-              onChangeText={(t) =>
-                setText(lim.integerOnly ? t.replace(/[^0-9]/g, "") : t.replace(/[^0-9.]/g, ""))
-              }
-              keyboardType={lim.integerOnly ? "number-pad" : "decimal-pad"}
-              style={styles.stepInput}
-              autoFocus
-              selectTextOnFocus
-            />
-            <Text style={styles.stepUnit}>{lim.unit}</Text>
-            <TouchableOpacity onPress={() => bump(lim.step)} style={styles.stepBtn}>
-              <Icon name="plus" size={20} color={colors.ink} />
-            </TouchableOpacity>
-          </View>
-
-          {!valid ? (
-            <Text style={styles.modalError}>
-              Enter a value between {lim.min} and {lim.max} {lim.unit}.
-            </Text>
-          ) : null}
-
-          <View style={styles.modalActionRow}>
-            <TouchableOpacity activeOpacity={0.82} onPress={onClose} style={styles.modalCancelBtn}>
-              <Text style={styles.modalCancelText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              disabled={!valid}
-              onPress={() => onSave(num)}
-              style={[styles.modalSaveBtn, !valid && { opacity: 0.5 }]}
-            >
-              <Text style={styles.modalSaveText}>Save</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </TouchableOpacity>
-    </Modal>
-  );
-}
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
+  container: { flex: 1, backgroundColor: "#fff", paddingTop: SAFE_TOP_PAD },
   topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     marginTop: 6,
     marginBottom: 8,
   },
+  skipBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  skipTxt: { fontSize: 13.5, fontWeight: "700", color: colors.inkMuted },
   stepScroll: { paddingHorizontal: 24, paddingBottom: 24 },
   screenTitle: { fontSize: 24, fontWeight: "800", color: colors.ink, marginBottom: 4 },
   bigTitle: { fontSize: 25, fontWeight: "800", color: colors.ink, textAlign: "center", marginTop: 6 },
@@ -827,13 +799,12 @@ const styles = StyleSheet.create({
   cardDesc: { fontSize: 13, color: colors.inkMuted, marginTop: 3, lineHeight: 18 },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   gridItem: { width: "48%", marginBottom: 10 },
-  goalCard: { height: 94, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  goalCard: { height: 92, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   goalText: { marginTop: 8, fontSize: 13.5, fontWeight: "600", color: colors.inkMuted },
   sectionLabel: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: "700",
-    letterSpacing: 0.9,
-    color: colors.inkMuted,
+    color: colors.ink,
     marginTop: 8,
     marginBottom: 10,
   },
@@ -841,6 +812,7 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: "row",
     alignItems: "center",
+    minHeight: 40,
     borderWidth: 1.2,
     borderColor: colors.border,
     borderRadius: 14,
@@ -854,29 +826,52 @@ const styles = StyleSheet.create({
   gridCell: { flex: 1, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   styleCard: { paddingVertical: 12, paddingHorizontal: 8, minHeight: 74 },
   styleTitle: { fontSize: 12.5, fontWeight: "800", color: colors.ink, textAlign: "center" },
-  styleDesc: { fontSize: 11, color: colors.inkMuted, textAlign: "center", marginTop: 3 },
-  genderBox: { paddingVertical: 14, minHeight: 92 },
-  metricBox: {
+  styleDesc: { fontSize: 11.5, color: colors.inkMuted, textAlign: "center", marginTop: 3 },
+  collapseHeader: {
+    marginTop: 6,
+    minHeight: 46,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: colors.canvas,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  collapseHeaderTxt: { fontSize: 13, fontWeight: "700", color: colors.ink },
+  collapseArrow: { fontSize: 13, fontWeight: "700", color: colors.inkMuted },
+
+  genderBox: { paddingVertical: 12, minHeight: 84 },
+  metricInputBox: {
     borderWidth: 1.2,
     borderColor: colors.border,
     backgroundColor: "#fff",
-    paddingVertical: 12,
-    minHeight: 74,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    minHeight: 76,
   },
-  goalBox: { paddingVertical: 14, minHeight: 92 },
+  inlineMetricInput: {
+    width: "100%",
+    textAlign: "center",
+    fontSize: 20,
+    fontWeight: "800",
+    color: colors.ink,
+    marginTop: 4,
+    paddingVertical: 2,
+  },
+  goalBox: { paddingVertical: 12, minHeight: 84 },
   iconCircleSm: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: colors.lavender,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
+    marginBottom: 6,
   },
-  cardTitleSm: { fontSize: 13.5, fontWeight: "700", color: colors.ink, textAlign: "center" },
-  metricLabel: { fontSize: 11, letterSpacing: 0.8, color: colors.inkMuted, fontWeight: "600" },
-  metricValue: { fontSize: 20, fontWeight: "800", color: colors.ink, marginTop: 4 },
-  metricUnit: { fontSize: 13, fontWeight: "500", color: colors.inkMuted },
+  cardTitleSm: { fontSize: 13, fontWeight: "700", color: colors.ink, textAlign: "center" },
+  metricLabel: { fontSize: 11.5, color: colors.inkMuted, fontWeight: "600" },
   bmiCard: {
     backgroundColor: "#fff",
     borderRadius: 16,
@@ -886,81 +881,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   bmiLabel: { fontSize: 13, color: colors.inkMuted },
-  bmiValue: { fontSize: 24, fontWeight: "800", color: colors.ink },
-  bmiStatusText: { fontWeight: "700", fontSize: 13 },
+  bmiValue: { fontSize: 22, fontWeight: "800", color: colors.ink },
+  bmiStatusText: { fontWeight: "700", fontSize: 12.5 },
   marker: { position: "absolute", top: -14, left: 0 },
   bar: { flexDirection: "row", height: 7, borderRadius: 4, overflow: "hidden" },
-  segLabel: { fontSize: 11, color: colors.inkMuted, textAlign: "center" },
-  disclaimer: { textAlign: "center", fontStyle: "italic", color: colors.inkMuted, fontSize: 11.5, marginTop: 10 },
-  footer: { textAlign: "center", color: colors.inkSubtle, fontSize: 11.5, marginTop: 8 },
-  modalBg: {
-    flex: 1,
-    backgroundColor: "rgba(16, 24, 40, 0.48)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 22,
-  },
-  modalCard: {
-    width: "100%",
-    maxWidth: 420,
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 22,
-    ...shadow.card,
-  },
-  modalHeaderRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
-  modalTitle: { fontSize: 20, fontWeight: "800", color: colors.ink },
-  modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#F8FAFC",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepperRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
-  stepBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: colors.lavender,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepInput: {
-    width: 100,
-    height: 52,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    textAlign: "center",
-    fontSize: 22,
-    fontWeight: "800",
-    color: colors.ink,
-  },
-  stepUnit: { fontSize: 15, color: colors.inkMuted, fontWeight: "600" },
-  modalError: { color: colors.red, textAlign: "center", marginTop: 10, fontSize: 12.5 },
-  modalActionRow: { flexDirection: "row", gap: 10, marginTop: 22 },
-  modalCancelBtn: {
-    flex: 1,
-    height: 46,
-    borderRadius: 14,
-    borderWidth: 1.2,
-    borderColor: colors.border,
-    backgroundColor: "#fff",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalCancelText: { fontSize: 14.5, fontWeight: "700", color: colors.inkMuted },
-  modalSaveBtn: {
-    flex: 1,
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalSaveText: { fontSize: 14.5, fontWeight: "700", color: "#fff" },
+  segLabel: { fontSize: 11.5, color: colors.inkMuted, textAlign: "center" },
+  disclaimer: { textAlign: "center", color: colors.inkMuted, fontSize: 11.5, marginTop: 10 },
+  footer: { textAlign: "center", color: colors.inkSubtle, fontSize: 12, marginTop: 8 },
 });

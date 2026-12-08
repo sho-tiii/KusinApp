@@ -27,10 +27,18 @@ const SLOT_LABELS = {
   merienda: "Merienda",
 };
 
+const STYLE_LABELS = {
+  quick: "Quick & Easy",
+  budget: "Budget-Friendly",
+  comfort: "Lutong Bahay",
+  healthy: "Healthy Choices",
+  sabaw: "Sabaw Specials",
+};
+
 /**
  * Virtualized Recipes Explorer Tab (2-col Grid & Compact List via FlatList).
- * - Decouples bookmark buttons from card touchables (no nested TouchableOpacity).
- * - Cleans List View copy ("320 kcal · 8 ingredients") and supports pending meal-slot assignment.
+ * - Maps styleFilter IDs to human labels, labels Grid/List toggle, strips loud amber "Cook Now"
+ *   pills from cards, and gives List View full ₱/pax + bookmark parity.
  */
 export default function MobileRecipesTab({
   totalDishCount,
@@ -57,7 +65,10 @@ export default function MobileRecipesTab({
       {pendingSlotKey ? (
         <View style={s.pendingBanner}>
           <Text style={s.pendingTxt}>
-            Choosing a dish for <Text style={{ fontWeight: "800" }}>{SLOT_LABELS[pendingSlotKey] || pendingSlotKey}</Text>
+            Choosing a dish for{" "}
+            <Text style={{ fontWeight: "800" }}>
+              {SLOT_LABELS[pendingSlotKey] || pendingSlotKey}
+            </Text>
           </Text>
           <TouchableOpacity
             onPress={onClearPendingSlot}
@@ -100,7 +111,7 @@ export default function MobileRecipesTab({
         </TouchableOpacity>
       </View>
 
-      {/* Search Bar + Grid/List Toggle */}
+      {/* Search Bar + Labeled Grid/List Toggle */}
       <View style={s.searchRow}>
         <View style={s.searchWrap}>
           <Icon name="search" size={16} color={colors.inkMuted} />
@@ -109,7 +120,7 @@ export default function MobileRecipesTab({
             value={search}
             onChangeText={setSearch}
             placeholder="Search recipes, ingredients, or ulam..."
-            placeholderTextColor="#78716C"
+            placeholderTextColor="#57534E"
             accessibilityLabel="Search Filipino recipes"
           />
           {search ? (
@@ -135,9 +146,10 @@ export default function MobileRecipesTab({
         >
           <Icon
             name={recipeViewMode === "grid" ? "list" : "grid"}
-            size={19}
-            color={colors.primaryInk}
+            size={16}
+            color={colors.ink}
           />
+          <Text style={s.viewToggleTxt}>{recipeViewMode === "grid" ? "List" : "Grid"}</Text>
         </TouchableOpacity>
       </View>
 
@@ -168,12 +180,16 @@ export default function MobileRecipesTab({
 
       {styleFilter !== "all" ? (
         <View style={s.activeStyleRow}>
-          <Text style={s.activeStyleTxt}>Filtered by style: {styleFilter}</Text>
+          <Text style={s.activeStyleTxt}>
+            Mood: {STYLE_LABELS[styleFilter] || styleFilter}
+          </Text>
           <TouchableOpacity
             onPress={() => setStyleFilter("all")}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel="Clear mood filter"
           >
-            <Text style={s.clearStyleTxt}>Clear</Text>
+            <Text style={s.clearStyleTxt}>Clear ×</Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -190,7 +206,7 @@ export default function MobileRecipesTab({
 
     return (
       <View style={s.gridCard}>
-        {/* Decoupled image & sibling bookmark button (no nested touchables) */}
+        {/* Clean photo + decoupled bookmark button */}
         <View style={s.gridImgWrap}>
           <TouchableOpacity
             activeOpacity={0.9}
@@ -198,10 +214,7 @@ export default function MobileRecipesTab({
             accessibilityRole="button"
             accessibilityLabel={`Open ${r.title}`}
           >
-            <RecipeCoverMobile recipe={r} height={114} borderRadius={14} />
-            <View style={s.gridTimePill}>
-              <Text style={s.gridTimeTxt}>{mins}m</Text>
-            </View>
+            <RecipeCoverMobile recipe={r} height={118} borderRadius={14} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -214,36 +227,43 @@ export default function MobileRecipesTab({
           >
             <Icon
               name={isSaved ? "bookmark-filled" : "bookmark"}
-              size={15}
+              size={16}
               color={isSaved ? colors.primaryDark : colors.ink}
             />
           </TouchableOpacity>
         </View>
 
-        <Text style={s.gridTitle} numberOfLines={1}>
-          {r.title}
-        </Text>
-        <Text style={s.gridDesc} numberOfLines={1}>
-          {r.description}
-        </Text>
-
-        <View style={s.gridMetaRow}>
-          <Text style={s.gridKcal}>{r.caloriesPerServing} kcal</Text>
-          <Text style={s.gridCost}>₱{perPax}/pax</Text>
-        </View>
-
         <TouchableOpacity
-          style={s.cookNowBtn}
-          onPress={() => onSelectRecipe(r)}
           activeOpacity={0.85}
+          onPress={() => onSelectRecipe(r)}
           accessibilityRole="button"
           accessibilityLabel={
-            pendingSlotKey ? `Select ${r.title} for ${SLOT_LABELS[pendingSlotKey]}` : `Cook ${r.title}`
+            pendingSlotKey
+              ? `Assign ${r.title} to ${SLOT_LABELS[pendingSlotKey]}`
+              : `View ${r.title}`
           }
+          style={{ flex: 1 }}
         >
-          <Text style={s.cookNowTxt}>
-            {pendingSlotKey ? `Assign to ${SLOT_LABELS[pendingSlotKey]}` : "Cook Now"}
+          <Text style={s.gridTitle} numberOfLines={1}>
+            {r.title}
           </Text>
+          <Text style={s.gridMeta} numberOfLines={1}>
+            {mins}m · {r.caloriesPerServing} kcal
+          </Text>
+          <View style={s.gridFooterRow}>
+            <Text style={s.gridCost}>₱{perPax}/pax</Text>
+            <Text style={s.gridRegion} numberOfLines={1}>
+              {r.region?.split(" / ")[0] || "Luzon"}
+            </Text>
+          </View>
+
+          {pendingSlotKey ? (
+            <View style={s.assignPill}>
+              <Text style={s.assignPillTxt}>
+                Assign to {SLOT_LABELS[pendingSlotKey] || pendingSlotKey}
+              </Text>
+            </View>
+          ) : null}
         </TouchableOpacity>
       </View>
     );
@@ -251,30 +271,52 @@ export default function MobileRecipesTab({
 
   const renderListItem = ({ item: r }) => {
     const mins = (Number(r.prepTimeMins) || 0) + (Number(r.cookTimeMins) || 0);
-    const ingCount = (r.ingredients || []).length;
+    const perPax = Math.max(
+      15,
+      Math.round((Number(r.estimatedCostPhp) || 0) / Math.max(1, Number(r.servings) || 2))
+    );
+    const isSaved = Boolean(savedRecipesMap?.[r.id]);
+
     return (
-      <ScalePress
-        style={s.listCard}
-        onPress={() => onSelectRecipe(r)}
-        accessibilityRole="button"
-        accessibilityLabel={`${r.title}, ${mins} minutes, ${r.caloriesPerServing} calories, ${ingCount} ingredients`}
-      >
-        <View style={{ width: 58, height: 58 }}>
-          <RecipeCoverMobile recipe={r} height={58} borderRadius={12} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={s.listTitle} numberOfLines={1}>
-            {r.title}
-          </Text>
-          <Text style={s.listSub}>
-            {mins} mins · {r.mealType}
-          </Text>
-        </View>
-        <View style={{ alignItems: "flex-end" }}>
-          <Text style={s.listCal}>{r.caloriesPerServing} kcal</Text>
-          <Text style={s.listIng}>{ingCount} ingredients</Text>
-        </View>
-      </ScalePress>
+      <View style={s.listCard}>
+        <ScalePress
+          style={s.listMainPress}
+          onPress={() => onSelectRecipe(r)}
+          accessibilityRole="button"
+          accessibilityLabel={`${r.title}, ${mins} minutes, ${r.caloriesPerServing} calories, ${perPax} pesos per serving`}
+        >
+          <View style={{ width: 62, height: 62 }}>
+            <RecipeCoverMobile recipe={r} height={62} borderRadius={12} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.listTitle} numberOfLines={1}>
+              {r.title}
+            </Text>
+            <Text style={s.listSub} numberOfLines={1}>
+              {mins} mins · {r.caloriesPerServing} kcal ·{" "}
+              <Text style={s.listCost}>₱{perPax}/pax</Text>
+            </Text>
+            <Text style={s.listRegion} numberOfLines={1}>
+              {r.region?.split(" / ")[0] || "Luzon"} · {r.mealType}
+            </Text>
+          </View>
+        </ScalePress>
+
+        <TouchableOpacity
+          onPress={() => onToggleSave(r)}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel={isSaved ? `Remove ${r.title} from saved` : `Save ${r.title}`}
+          accessibilityState={{ selected: isSaved }}
+          style={s.listBookmarkBtn}
+        >
+          <Icon
+            name={isSaved ? "bookmark-filled" : "bookmark"}
+            size={18}
+            color={isSaved ? colors.primaryDark : colors.inkMuted}
+          />
+        </TouchableOpacity>
+      </View>
     );
   };
 
@@ -314,7 +356,7 @@ export default function MobileRecipesTab({
 }
 
 const s = StyleSheet.create({
-  listContent: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 116 },
+  listContent: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 108 },
   pendingBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -332,7 +374,7 @@ const s = StyleSheet.create({
   modeRow: { flexDirection: "row", gap: 10, marginBottom: 12 },
   modePill: {
     flex: 1,
-    minHeight: 42,
+    minHeight: 44,
     borderRadius: 999,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -352,7 +394,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   modeCountBadgeActive: { backgroundColor: "rgba(28,25,23,0.12)" },
-  modeCountTxt: { fontSize: 11, fontWeight: "800", color: colors.primaryDark },
+  modeCountTxt: { fontSize: 11.5, fontWeight: "800", color: colors.primaryDark },
   modeCountTxtActive: { color: colors.primaryInk },
 
   searchRow: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 10 },
@@ -370,17 +412,21 @@ const s = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: 14, color: colors.ink, paddingVertical: 10 },
   viewToggleBtn: {
-    width: 46,
     height: 46,
+    paddingHorizontal: 12,
     borderRadius: 14,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    ...shadow.button,
+    gap: 6,
   },
+  viewToggleTxt: { fontSize: 12.5, fontWeight: "700", color: colors.ink },
   chipStrip: { gap: 8, paddingVertical: 2 },
   mealChip: {
-    minHeight: 38,
+    minHeight: 40,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
@@ -397,9 +443,15 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceTint,
+    borderWidth: 1,
+    borderColor: colors.primaryGlow,
   },
-  activeStyleTxt: { fontSize: 12, fontWeight: "700", color: colors.primaryDark },
-  clearStyleTxt: { fontSize: 12, fontWeight: "700", color: colors.inkMuted },
+  activeStyleTxt: { fontSize: 12.5, fontWeight: "700", color: colors.primaryDark },
+  clearStyleTxt: { fontSize: 12.5, fontWeight: "700", color: colors.inkMuted },
 
   gridRow: { justifyContent: "space-between", marginBottom: 12 },
   gridCard: {
@@ -408,67 +460,66 @@ const s = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 8,
+    padding: 9,
     ...shadow.card,
   },
   gridImgWrap: { position: "relative", marginBottom: 8 },
-  gridTimePill: {
-    position: "absolute",
-    top: 7,
-    right: 7,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
-    backgroundColor: "rgba(28,25,23,0.8)",
-  },
-  gridTimeTxt: { fontSize: 10.5, fontWeight: "800", color: "#FFFFFF" },
   gridBookmarkBtn: {
     position: "absolute",
     top: 6,
-    left: 6,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    right: 6,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: "rgba(255,255,255,0.95)",
     alignItems: "center",
     justifyContent: "center",
   },
-  gridTitle: { fontSize: 13.5, fontWeight: "800", color: colors.ink },
-  gridDesc: { fontSize: 11.5, color: colors.inkMuted, marginTop: 2 },
-  gridMetaRow: {
+  gridTitle: { fontSize: 14, fontWeight: "800", color: colors.ink },
+  gridMeta: { fontSize: 12, color: colors.inkMuted, marginTop: 3 },
+  gridFooterRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 7,
-    marginBottom: 8,
+    marginTop: 6,
+    gap: 4,
   },
-  gridKcal: { fontSize: 11.5, fontWeight: "800", color: colors.orange },
-  gridCost: { fontSize: 11.5, fontWeight: "700", color: colors.inkMuted },
-  cookNowBtn: {
-    minHeight: 38,
+  gridCost: { fontSize: 12.5, fontWeight: "800", color: colors.primaryDark },
+  gridRegion: { fontSize: 11.5, color: colors.inkMuted, flexShrink: 1 },
+  assignPill: {
+    marginTop: 8,
+    minHeight: 34,
     borderRadius: 999,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 8,
   },
-  cookNowTxt: { fontSize: 12, fontWeight: "800", color: colors.primaryInk },
+  assignPillTxt: { fontSize: 11.5, fontWeight: "800", color: colors.primaryInk },
 
   listCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
     backgroundColor: colors.surface,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 11,
+    padding: 10,
     marginBottom: 10,
+    gap: 8,
   },
+  listMainPress: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
   listTitle: { fontSize: 14.5, fontWeight: "800", color: colors.ink },
-  listSub: { fontSize: 12, color: colors.inkMuted, marginTop: 2 },
-  listCal: { fontSize: 12.5, fontWeight: "800", color: colors.ink },
-  listIng: { fontSize: 11.5, color: colors.inkMuted, marginTop: 2 },
+  listSub: { fontSize: 12, color: colors.inkMuted, marginTop: 3 },
+  listCost: { fontWeight: "800", color: colors.primaryDark },
+  listRegion: { fontSize: 11.5, color: colors.inkMuted, marginTop: 2 },
+  listBookmarkBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 
   emptyCard: {
     marginTop: 20,

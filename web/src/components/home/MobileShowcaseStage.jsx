@@ -79,13 +79,16 @@ export default function MobileShowcaseStage({ recipes = [] }) {
 
       {/* Interactive Dual-Phone Stage */}
       <div className="relative w-full max-w-[448px] py-2 flex items-center justify-center sm:gap-3.5">
-        {/* Front Primary Phone — Real Mobile Home Dashboard */}
-        <div className="relative z-10 sm:-translate-y-2 w-[218px] h-[346px] sm:h-[358px] rounded-[30px] bg-[#FAF7F2] border-[5px] border-[#1C1917] shadow-modal overflow-hidden flex flex-col justify-between text-left shrink-0">
+        {/* Front Primary Phone — Real Mobile Home Dashboard (decorative visual preview) */}
+        <div
+          aria-hidden="true"
+          className="relative z-10 sm:-translate-y-2 w-[218px] h-[346px] sm:h-[358px] rounded-[30px] bg-[#FAF7F2] border-[5px] border-[#1C1917] shadow-modal overflow-hidden flex flex-col justify-between text-left shrink-0"
+        >
           {/* Status bar & header */}
           <div className="px-3.5 pt-2.5 pb-2 bg-white border-b border-[#EAE4D8]">
             <div className="flex items-center justify-between text-[9px] font-bold text-[#1C1917] mb-1.5">
               <span>9:41</span>
-              <span className="w-12 h-1.5 rounded-full bg-[#1C1917]" aria-hidden="true" />
+              <span className="w-12 h-1.5 rounded-full bg-[#1C1917]" />
               <span>5G</span>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -103,8 +106,8 @@ export default function MobileShowcaseStage({ recipes = [] }) {
 
           {/* Body: Calorie / Budget summary + Live Filipino Dish Card */}
           <div className="flex-1 p-3 space-y-2.5 overflow-hidden">
-            {/* Compact Calorie & Budget tracker */}
-            <div className="p-2.5 rounded-xl bg-white border border-[#EAE4D8] shadow-sm">
+            {/* Compact Calorie & Budget tracker (hairline flat strip) */}
+            <div className="py-2 border-b border-[#EAE4D8]">
               <div className="flex items-center justify-between text-[9.5px]">
                 <span className="font-semibold text-[#57534E]">Daily target</span>
                 <span className="font-bold text-[#1C1917] tabular-nums">1,240 / 1,850 kcal</span>
@@ -118,30 +121,23 @@ export default function MobileShowcaseStage({ recipes = [] }) {
               </div>
             </div>
 
-            {/* Active Dish Preview Card */}
-            <div
-              key={current.id}
-              className="rounded-xl bg-white border border-[#EAE4D8] overflow-hidden shadow-sm motion-panel"
-            >
+            {/* Active Dish Preview (clean photo + 2-line meta matching distilled Mobile UI) */}
+            <div key={current.id} className="motion-panel">
               <RecipeCover
                 recipe={recipe}
-                className="h-[92px]"
-                roundedClass="rounded-none"
-                scrim="subtle"
-              >
-                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-[9px] font-bold text-[#1C1917]">
-                  {current.mealSlot}
-                </span>
-              </RecipeCover>
-              <div className="p-2.5">
+                className="h-[108px]"
+                roundedClass="rounded-xl"
+                scrim="none"
+              />
+              <div className="pt-2">
                 <div className="text-[11px] font-display font-bold text-[#1C1917] line-clamp-1">
                   {recipe?.title || current.label}
                 </div>
                 <div className="mt-0.5 text-[9.5px] text-[#57534E] tabular-nums">
                   {totalMins} mins · {current.kcal} kcal · ₱{current.costPerPax}/pax
                 </div>
-                <div className="mt-2 h-6 rounded-full bg-[#F59E0B] text-[#1C1917] text-[9.5px] font-bold grid place-items-center">
-                  How To Cook →
+                <div className="mt-1 text-[9px] font-semibold text-emerald-700">
+                  {current.mealSlot}
                 </div>
               </div>
             </div>
@@ -235,7 +231,7 @@ export default function MobileShowcaseStage({ recipes = [] }) {
               role="tab"
               aria-selected={active}
               onClick={() => setActiveIndex(idx)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer border-0 ${
+              className={`min-h-[40px] px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer border-0 ${
                 active
                   ? "bg-[#F59E0B] text-[#1C1917] font-bold"
                   : "bg-transparent text-[#57534E] hover:text-[#1C1917]"

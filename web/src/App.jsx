@@ -135,18 +135,22 @@ export default function App() {
   const [savedRecipesMap, setSavedRecipesMap] = useState({});
   const [collections, setCollections] = useState([]);
 
-  // Floating toast feedback
-  const [toastMessage, setToastMessage] = useState("");
+  // Floating toast feedback (with optional 1-click Undo action)
+  const [toastState, setToastState] = useState(null);
 
-  const showToast = useCallback((msg) => {
-    setToastMessage(msg);
+  const showToast = useCallback((message, action = null) => {
+    if (!message) {
+      setToastState(null);
+      return;
+    }
+    setToastState({ message, action });
   }, []);
 
   useEffect(() => {
-    if (!toastMessage) return undefined;
-    const t = setTimeout(() => setToastMessage(""), 3200);
+    if (!toastState) return undefined;
+    const t = setTimeout(() => setToastState(null), toastState.action ? 4800 : 3200);
     return () => clearTimeout(t);
-  }, [toastMessage]);
+  }, [toastState]);
 
   // Close avatar menu on Escape
   useEffect(() => {
@@ -197,7 +201,7 @@ export default function App() {
     };
   }, [currentUser?.uid]);
 
-  // Sync portal (?portal=admin) and hash routes (#catalog, #recipe/:id, #about, etc.)
+  // Sync portal (?portal=admin) and hash routes (#catalog, #recipe/:id, #about, etc.) with synchronous top scroll
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     const syncFromUrl = () => {
@@ -206,6 +210,7 @@ export default function App() {
       const parsed = parseHashRoute(window.location.hash);
       setNavSection(parsed.section);
       setSelectedRecipeId(parsed.recipeId);
+      window.scrollTo(0, 0);
     };
     window.addEventListener("popstate", syncFromUrl);
     window.addEventListener("hashchange", syncFromUrl);
@@ -330,7 +335,7 @@ export default function App() {
             if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
           }, 90);
         } else {
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          window.scrollTo(0, 0);
         }
       }
     },
@@ -353,7 +358,7 @@ export default function App() {
     setMobileMenuOpen(false);
     setAvatarMenuOpen(false);
     pushHash(`#recipe/${encodeURIComponent(recipe.id)}`);
-    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    if (typeof window !== "undefined") window.scrollTo(0, 0);
   };
 
   const handleToggleSave = async (recipe) => {
@@ -370,11 +375,21 @@ export default function App() {
     const currentlySaved = Boolean(savedRecipesMap[recipe.id]);
     try {
       const nowSaved = await toggleSavedRecipe(currentUser.uid, recipe, currentlySaved);
-      showToast(
-        nowSaved
-          ? `Saved "${recipe.title}" to your recipes!`
-          : `Removed "${recipe.title}" from Saved Recipes.`
-      );
+      if (nowSaved) {
+        showToast(`Saved "${recipe.title}" to your recipes.`);
+      } else {
+        showToast(`Removed "${recipe.title}" from Saved.`, {
+          label: "Undo",
+          onClick: async () => {
+            try {
+              await toggleSavedRecipe(currentUser.uid, recipe, false);
+              showToast(`Restored "${recipe.title}".`);
+            } catch {
+              // ignore
+            }
+          },
+        });
+      }
     } catch (err) {
       showToast(err.message || "Could not update saved recipe.");
     }
@@ -513,19 +528,13 @@ export default function App() {
     );
   }
 
-  // Primary nav links (Saved Recipes surfaces directly in desktop nav when signed in)
-  const navLinks = currentUser
-    ? [
-        ["home", "Home"],
-        ["catalog", "Recipe Catalog"],
-        ["saved", "Saved Recipes"],
-        ["about", "About Us"],
-      ]
-    : [
-        ["home", "Home"],
-        ["catalog", "Recipe Catalog"],
-        ["about", "About Us"],
-      ];
+  // Primary nav links (consistent across desktop, mobile drawer, and guests/signed-in users)
+  const navLinks = [
+    ["home", "Home"],
+    ["catalog", "Recipe Catalog"],
+    ["saved", "Saved Recipes"],
+    ["about", "About Us"],
+  ];
 
   const aboutPhotos = [
     activeRecipes[0],
@@ -554,7 +563,7 @@ export default function App() {
             type="button"
             onClick={() => navigateSection("home")}
             aria-label="KusinApp Home"
-            className="border-0 bg-transparent p-0 flex items-center cursor-pointer shrink-0 rounded-lg"
+            className="border-0 bg-transparent px-1 min-h-[44px] flex items-center cursor-pointer shrink-0 rounded-lg"
           >
             <img
               src="/assets/kusinapp-logo-horizontal.png"
@@ -575,7 +584,7 @@ export default function App() {
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => (id === "catalog" ? handleExploreCatalog({}) : navigateSection(id))}
-                  className={`border-0 bg-transparent px-1.5 py-1 rounded-md text-[13.5px] transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                  className={`border-0 bg-transparent px-2 py-2 min-h-[44px] rounded-md text-[13.5px] transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                     active
                       ? "font-bold text-[#1C1917]"
                       : "font-medium text-[#57534E] hover:text-[#1C1917]"
@@ -583,7 +592,7 @@ export default function App() {
                 >
                   <span>{label}</span>
                   {id === "saved" && savedCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] text-[10.5px] font-bold tabular-nums">
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] text-xs font-bold tabular-nums">
                       {savedCount}
                     </span>
                   )}
@@ -592,8 +601,8 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right: Auth / Account + Get Mobile App */}
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Right: Calm Account / Auth Controls + Mobile Hamburger */}
+          <div className="flex items-center gap-2.5 shrink-0">
             {currentUser ? (
               <div className="relative">
                 <button
@@ -602,7 +611,7 @@ export default function App() {
                   aria-expanded={avatarMenuOpen}
                   aria-haspopup="menu"
                   aria-label="Account menu"
-                  className="inline-flex items-center gap-1.5 bg-transparent border-0 p-1 rounded-full hover:bg-[#FAF7F2] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 bg-transparent border-0 px-2 min-h-[44px] rounded-full hover:bg-[#FAF7F2] transition-colors cursor-pointer"
                 >
                   <span className="w-8 h-8 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/50 grid place-items-center text-xs font-extrabold text-[#92400E]">
                     {initials || "K"}
@@ -635,7 +644,7 @@ export default function App() {
                         <div className="text-xs font-bold text-[#1C1917] truncate">
                           {displayName}
                         </div>
-                        <div className="text-[11px] text-[#57534E] truncate">
+                        <div className="text-xs text-[#57534E] truncate">
                           {currentUser.email}
                         </div>
                       </div>
@@ -643,10 +652,10 @@ export default function App() {
                         type="button"
                         role="menuitem"
                         onClick={() => navigateSection("saved")}
-                        className="w-full px-4 py-2 text-left text-xs font-semibold text-[#1C1917] hover:bg-[#FAF7F2] flex items-center justify-between cursor-pointer border-0 bg-transparent"
+                        className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[#1C1917] hover:bg-[#FAF7F2] flex items-center justify-between cursor-pointer border-0 bg-transparent"
                       >
                         <span>Saved Recipes</span>
-                        <span className="text-[11px] font-bold text-[#B45309] tabular-nums">
+                        <span className="text-xs font-bold text-[#B45309] tabular-nums">
                           {savedCount}
                         </span>
                       </button>
@@ -654,7 +663,7 @@ export default function App() {
                         type="button"
                         role="menuitem"
                         onClick={() => navigateSection("profile")}
-                        className="w-full px-4 py-2 text-left text-xs font-semibold text-[#1C1917] hover:bg-[#FAF7F2] cursor-pointer border-0 bg-transparent"
+                        className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[#1C1917] hover:bg-[#FAF7F2] cursor-pointer border-0 bg-transparent"
                       >
                         Account &amp; Profile
                       </button>
@@ -667,7 +676,7 @@ export default function App() {
                               ? confirmRetakeOnboarding()
                               : (setAvatarMenuOpen(false), setNavSection("home"), setFlowStep("setupIntro"))
                           }
-                          className="w-full px-4 py-2 text-left text-xs font-semibold text-[#1C1917] hover:bg-[#FAF7F2] cursor-pointer border-0 bg-transparent"
+                          className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[#1C1917] hover:bg-[#FAF7F2] cursor-pointer border-0 bg-transparent"
                         >
                           My Preferences
                         </button>
@@ -677,7 +686,7 @@ export default function App() {
                           type="button"
                           role="menuitem"
                           onClick={() => switchPortal("admin")}
-                          className="w-full px-4 py-2 text-left text-xs font-bold text-[#B45309] hover:bg-[#FDF8EE] cursor-pointer border-0 bg-transparent"
+                          className="w-full px-4 py-2.5 text-left text-xs font-bold text-[#B45309] hover:bg-[#FDF8EE] cursor-pointer border-0 bg-transparent"
                         >
                           Admin Portal →
                         </button>
@@ -687,7 +696,7 @@ export default function App() {
                         type="button"
                         role="menuitem"
                         onClick={confirmLogout}
-                        className="w-full px-4 py-2 text-left text-xs font-semibold text-[#DC2626] hover:bg-red-50 cursor-pointer border-0 bg-transparent"
+                        className="w-full px-4 py-2.5 text-left text-xs font-semibold text-[#DC2626] hover:bg-red-50 cursor-pointer border-0 bg-transparent"
                       >
                         Log Out
                       </button>
@@ -696,47 +705,35 @@ export default function App() {
                 )}
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => openAuthModal("login")}
-                className="hidden sm:inline-flex text-[13.5px] font-semibold text-[#1C1917] hover:text-[#B45309] bg-transparent border-0 px-2 py-1 cursor-pointer transition-colors"
-              >
-                Log In
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("login")}
+                  className="inline-flex items-center min-h-[44px] px-3 text-[13.5px] font-semibold text-[#1C1917] hover:text-[#B45309] bg-transparent border-0 cursor-pointer transition-colors"
+                >
+                  Log In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("register")}
+                  className="hidden sm:inline-flex items-center h-11 px-5 rounded-full btn-amber font-bold text-xs shadow-sm cursor-pointer"
+                >
+                  Sign Up
+                </button>
+              </>
             )}
 
-            {/* Signature Amber CTA with WCAG AAA Espresso Ink */}
-            <button
-              type="button"
-              onClick={() => setMobileAppModalOpen(true)}
-              className="h-9 px-4 rounded-full btn-amber font-bold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
-            >
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                aria-hidden="true"
-              >
-                <rect x="6" y="2" width="12" height="20" rx="2.5" />
-                <line x1="12" y1="18" x2="12.01" y2="18" />
-              </svg>
-              <span>Get Mobile App</span>
-            </button>
-
-            {/* Mobile Hamburger */}
+            {/* Mobile Hamburger (True 44x44px touch target) */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-expanded={mobileMenuOpen}
               aria-label="Toggle navigation menu"
-              className="md:hidden w-10 h-10 rounded-xl bg-[#FAF7F2] border border-[#EAE4D8] text-[#1C1917] grid place-items-center cursor-pointer"
+              className="md:hidden w-11 h-11 rounded-xl bg-[#FAF7F2] border border-[#EAE4D8] text-[#1C1917] grid place-items-center cursor-pointer"
             >
               <svg
-                width="17"
-                height="17"
+                width="18"
+                height="18"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -762,46 +759,35 @@ export default function App() {
 
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[#EAE4D8] bg-white px-4 py-3 space-y-1.5 motion-panel">
+          <div className="md:hidden border-t border-[#EAE4D8] bg-white px-4 py-3 space-y-1 motion-panel">
             {navLinks.map(([id, label]) => (
               <button
                 key={id}
                 type="button"
                 aria-current={navSection === id ? "page" : undefined}
                 onClick={() => (id === "catalog" ? handleExploreCatalog({}) : navigateSection(id))}
-                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold cursor-pointer border-0 ${
+                className={`w-full min-h-[44px] text-left px-3.5 py-2.5 rounded-xl text-sm font-bold cursor-pointer border-0 flex items-center justify-between ${
                   navSection === id
                     ? "bg-[#FEF3C7] text-[#92400E]"
                     : "bg-transparent text-[#1C1917]"
                 }`}
               >
-                {label}
+                <span>{label}</span>
+                {id === "saved" && savedCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] text-xs font-bold tabular-nums">
+                    {savedCount}
+                  </span>
+                )}
               </button>
             ))}
             {!currentUser && (
-              <button
-                type="button"
-                onClick={() => navigateSection("saved")}
-                className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold text-[#1C1917] bg-transparent border-0 cursor-pointer"
-              >
-                Saved Recipes
-              </button>
-            )}
-            {!currentUser && (
-              <div className="pt-2 border-t border-[#EAE4D8] grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => openAuthModal("login")}
-                  className="h-10 rounded-full border border-[#D6CEC0] text-xs font-bold text-[#1C1917] bg-white cursor-pointer"
-                >
-                  Log In
-                </button>
+              <div className="pt-2 border-t border-[#EAE4D8]">
                 <button
                   type="button"
                   onClick={() => openAuthModal("register")}
-                  className="h-10 rounded-full btn-amber text-xs font-bold border-0 cursor-pointer"
+                  className="w-full h-11 rounded-full btn-amber text-xs font-bold border-0 cursor-pointer"
                 >
-                  Sign Up
+                  Create Free Account
                 </button>
               </div>
             )}
@@ -823,7 +809,7 @@ export default function App() {
                   setShowPersonalizeBanner(false);
                   setFlowStep("onboarding");
                 }}
-                className="h-8 px-3.5 rounded-full btn-amber text-xs font-bold cursor-pointer"
+                className="h-9 px-3.5 rounded-full btn-amber text-xs font-bold cursor-pointer"
               >
                 Personalize Kusina →
               </button>
@@ -831,7 +817,7 @@ export default function App() {
                 type="button"
                 aria-label="Dismiss personalization banner"
                 onClick={() => setShowPersonalizeBanner(false)}
-                className="w-8 h-8 rounded-full bg-transparent hover:bg-[#FEF3C7] text-[#57534E] grid place-items-center cursor-pointer border-0"
+                className="w-9 h-9 rounded-full bg-transparent hover:bg-[#FEF3C7] text-[#57534E] grid place-items-center cursor-pointer border-0"
               >
                 ×
               </button>
@@ -840,15 +826,24 @@ export default function App() {
         </div>
       )}
 
-      {/* Accessible Live Feedback Toast */}
-      {toastMessage && (
+      {/* Accessible Live Feedback Toast with optional Undo action */}
+      {toastState && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[10020] px-5 py-2.5 rounded-full bg-[#1C1917] text-white text-xs font-bold shadow-pop flex items-center gap-2 motion-toast"
+          className="fixed bottom-6 left-1/2 z-[10020] px-5 py-2.5 rounded-full bg-[#1C1917] text-white text-xs font-bold shadow-pop flex items-center gap-3 motion-toast"
         >
-          <span className="w-2 h-2 rounded-full bg-[#F59E0B]" aria-hidden="true" />
-          <span>{toastMessage}</span>
+          <span className="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0" aria-hidden="true" />
+          <span>{toastState.message}</span>
+          {toastState.action && (
+            <button
+              type="button"
+              onClick={() => toastState.action.onClick?.()}
+              className="px-2.5 py-1 rounded-full bg-[#F59E0B] text-[#1C1917] text-xs font-bold border-0 cursor-pointer"
+            >
+              {toastState.action.label}
+            </button>
+          )}
         </div>
       )}
 
@@ -946,15 +941,15 @@ export default function App() {
               {ob && (
                 <div className="mt-5 p-4 rounded-xl bg-[#FAF7F2] border border-[#EAE4D8] grid grid-cols-3 gap-2">
                   <div>
-                    <div className="text-[11px] font-semibold text-[#57534E]">BMI</div>
+                    <div className="text-xs font-semibold text-[#57534E]">BMI</div>
                     <div className="text-base font-bold text-[#1C1917] mt-0.5 tabular-nums">{ob.bmi}</div>
                   </div>
                   <div className="border-x border-[#EAE4D8]">
-                    <div className="text-[11px] font-semibold text-[#57534E]">Daily BMR</div>
+                    <div className="text-xs font-semibold text-[#57534E]">Daily kcal</div>
                     <div className="text-base font-bold text-[#1C1917] mt-0.5 tabular-nums">{ob.bmr}</div>
                   </div>
                   <div>
-                    <div className="text-[11px] font-semibold text-[#57534E]">Household</div>
+                    <div className="text-xs font-semibold text-[#57534E]">Household</div>
                     <div className="text-base font-bold text-[#1C1917] mt-0.5 tabular-nums">
                       {ob.householdSize} pax
                     </div>
@@ -1216,7 +1211,7 @@ export default function App() {
                 {ob && (
                   <>
                     <div className="flex justify-between py-3 gap-4">
-                      <span className="text-[#57534E]">Profile Persona</span>
+                      <span className="text-[#57534E]">Cooking Profile</span>
                       <span className="font-bold text-[#1C1917]">
                         {PERSONA_LABELS[ob.userPersona] || "—"}
                       </span>
@@ -1235,7 +1230,7 @@ export default function App() {
                       </span>
                     </div>
                     <div className="flex justify-between py-3 gap-4">
-                      <span className="text-[#57534E]">BMI / Daily BMR</span>
+                      <span className="text-[#57534E]">BMI &amp; Daily Calorie Guide</span>
                       <span className="font-bold text-[#1C1917] tabular-nums">
                         {ob.bmi} ({ob.bmiCategory}) · ~{ob.bmr} kcal
                       </span>
@@ -1247,7 +1242,7 @@ export default function App() {
                       </span>
                     </div>
                     <div className="flex justify-between py-3 gap-4">
-                      <span className="text-[#57534E]">Health Conditions</span>
+                      <span className="text-[#57534E]">Health Needs</span>
                       <span className="font-bold text-[#1C1917] text-right">
                         {(ob.comorbidities || ["none"])
                           .map((c) => CONDITION_LABELS[c] || c)
@@ -1261,7 +1256,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={confirmLogout}
-                className="w-full h-10 mt-5 rounded-full bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold text-xs cursor-pointer transition-colors"
+                className="w-full h-11 mt-5 rounded-full bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold text-xs cursor-pointer transition-colors"
               >
                 Sign Out
               </button>
@@ -1270,7 +1265,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Clean 4-Column Footer */}
+      {/* Clean Public Footer (Admin Portal removed from consumer footer — accessed via ?portal=admin or admin menu) */}
       <footer className="bg-white border-t border-[#EAE4D8] mt-auto">
         <div className="max-w-[1160px] mx-auto px-4 sm:px-8 pt-10 pb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.1fr] gap-8">
           <div>
@@ -1282,17 +1277,16 @@ export default function App() {
             <p className="text-xs text-[#57534E] leading-relaxed max-w-[260px]">
               Smart Filipino meal planning and recipe discovery, made for everyday kitchens.
             </p>
-            <p className="text-xs text-[#57534E] mt-1">Made for Filipino households.</p>
           </div>
 
           <div>
-            <div className="text-xs font-bold text-[#1C1917] mb-3">Explore</div>
-            <ul className="space-y-2 text-xs text-[#57534E] list-none p-0 m-0">
+            <div className="text-xs font-bold text-[#1C1917] mb-2">Explore</div>
+            <ul className="text-xs text-[#57534E] list-none p-0 m-0">
               <li>
                 <button
                   type="button"
                   onClick={() => handleExploreCatalog({})}
-                  className="bg-transparent border-0 p-0 text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
+                  className="bg-transparent border-0 py-2 px-0 min-h-[44px] flex items-center text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
                 >
                   Browse All Recipes
                 </button>
@@ -1300,41 +1294,23 @@ export default function App() {
               <li>
                 <button
                   type="button"
-                  onClick={() => navigateSection("home", { scrollToId: "anong-ulam" })}
-                  className="bg-transparent border-0 p-0 text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
-                >
-                  Anong Ulam Today?
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
                   onClick={() => navigateSection("saved")}
-                  className="bg-transparent border-0 p-0 text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
+                  className="bg-transparent border-0 py-2 px-0 min-h-[44px] flex items-center text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
                 >
                   Saved Recipes
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => navigateSection("home", { scrollToId: "regional-explorer" })}
-                  className="bg-transparent border-0 p-0 text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
-                >
-                  Flavors Across the Philippines
                 </button>
               </li>
             </ul>
           </div>
 
           <div>
-            <div className="text-xs font-bold text-[#1C1917] mb-3">KusinApp</div>
-            <ul className="space-y-2 text-xs text-[#57534E] list-none p-0 m-0">
+            <div className="text-xs font-bold text-[#1C1917] mb-2">KusinApp</div>
+            <ul className="text-xs text-[#57534E] list-none p-0 m-0">
               <li>
                 <button
                   type="button"
                   onClick={() => navigateSection("about")}
-                  className="bg-transparent border-0 p-0 text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
+                  className="bg-transparent border-0 py-2 px-0 min-h-[44px] flex items-center text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
                 >
                   About Us
                 </button>
@@ -1343,18 +1319,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setMobileAppModalOpen(true)}
-                  className="bg-transparent border-0 p-0 text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
+                  className="bg-transparent border-0 py-2 px-0 min-h-[44px] flex items-center text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
                 >
-                  Mobile App
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => switchPortal("admin")}
-                  className="bg-transparent border-0 p-0 text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
-                >
-                  Admin Portal
+                  Mobile Companion (Beta)
                 </button>
               </li>
             </ul>
@@ -1376,7 +1343,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setLegalModalTab("privacy")}
-                className="bg-transparent border-0 p-0 text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
+                className="bg-transparent border-0 py-2 px-2 min-h-[44px] inline-flex items-center text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
               >
                 Privacy
               </button>
@@ -1384,7 +1351,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setLegalModalTab("terms")}
-                className="bg-transparent border-0 p-0 text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
+                className="bg-transparent border-0 py-2 px-2 min-h-[44px] inline-flex items-center text-xs text-[#57534E] hover:text-[#B45309] cursor-pointer"
               >
                 Terms
               </button>

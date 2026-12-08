@@ -1,4 +1,4 @@
-import { ref, onValue, set, remove, serverTimestamp } from "firebase/database";
+import { ref, onValue, set, push, update, remove, serverTimestamp } from "firebase/database";
 import { db } from "../config/firebase";
 import { STARTER_RECIPES } from "../data/starterRecipes";
 
@@ -100,6 +100,30 @@ export async function saveQuickMealSlot(uid, dateKey, slotKey, recipe) {
   });
 }
 
+export function subscribeMobileDailyBudget(uid, onData) {
+  if (!uid || !db) {
+    onData(450);
+    return () => {};
+  }
+  const budgetRef = ref(db, `users/${uid}/dailyBudget`);
+  return onValue(
+    budgetRef,
+    (snapshot) => {
+      const val = snapshot.exists() ? Number(snapshot.val()) : 450;
+      onData(val > 0 ? val : 450);
+    },
+    () => {
+      onData(450);
+    }
+  );
+}
+
+export async function saveMobileDailyBudget(uid, amount) {
+  if (!uid || !db) return;
+  const clean = Math.max(100, Number(amount) || 450);
+  await set(ref(db, `users/${uid}/dailyBudget`), clean);
+}
+
 export function subscribeMobileSavedRecipes(uid, onData) {
   if (!uid || !db) {
     onData({});
@@ -143,7 +167,31 @@ export function subscribeMobileCollections(uid, onData) {
   );
 }
 
-export async function toggleMobileSavedRecipe(uid, recipe, isCurrentlySaved) {
+export async function createMobileCollection(uid, name, description = "") {
+  if (!uid || !db) throw new Error("Sign in to create collections.");
+  const trimmed = String(name || "").trim();
+  if (trimmed.length < 2) {
+    throw new Error("Collection name must be at least 2 characters.");
+  }
+  const colRef = push(ref(db, `users/${uid}/collections`));
+  const payload = {
+    name: trimmed,
+    description: String(description || "").trim(),
+    createdAt: serverTimestamp(),
+  };
+  await set(colRef, payload);
+  return { id: colRef.key, name: trimmed, description: payload.description };
+}
+
+export async function assignMobileRecipeCollection(uid, recipeId, collectionId = "favorites") {
+  if (!uid || !db || !recipeId) return;
+  await update(ref(db, `users/${uid}/savedRecipes/${recipeId}`), {
+    collectionId: collectionId || "favorites",
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function toggleMobileSavedRecipe(uid, recipe, isCurrentlySaved, collectionId = "favorites") {
   if (!uid || !db || !recipe?.id) return;
   const itemRef = ref(db, `users/${uid}/savedRecipes/${recipe.id}`);
   if (isCurrentlySaved) {
@@ -156,7 +204,7 @@ export async function toggleMobileSavedRecipe(uid, recipe, isCurrentlySaved) {
     region: recipe.region || "",
     mealType: recipe.mealType || "",
     imageUrl: recipe.imageUrl || "",
-    collectionId: "favorites",
+    collectionId: collectionId || "favorites",
     savedAt: serverTimestamp(),
   });
 }

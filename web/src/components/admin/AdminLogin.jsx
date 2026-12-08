@@ -4,7 +4,7 @@ import PasswordInput from "../common/PasswordInput";
 import ForgotPassword from "../auth/ForgotPassword";
 
 /**
- * Unified Admin & Super Admin Login (Split-Screen) — Warm KusinApp Kitchen Palette.
+ * Unified Admin & Super Admin Login — Focused form on mobile, editorial governance split on desktop.
  */
 export default function AdminLogin({ onLoginSuccess, onSwitchToUserPortal }) {
   const [email, setEmail] = useState("");
@@ -37,9 +37,9 @@ export default function AdminLogin({ onLoginSuccess, onSwitchToUserPortal }) {
 
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-white text-[#1C1917]">
-      {/* LEFT: Brand & Purpose Showcase */}
-      <div className="lg:flex-[1.1] flex flex-col justify-between px-6 py-8 sm:px-12 lg:py-12 lg:px-16 bg-[#FAF7F2] border-b lg:border-b-0 lg:border-r border-[#EAE4D8]">
-        <div className="max-w-[520px] w-full mx-auto flex items-center min-h-[48px]">
+      {/* LEFT: Desktop-Only Editorial Governance Context */}
+      <div className="hidden lg:flex lg:flex-[1.05] flex-col justify-between py-12 px-16 bg-[#FAF7F2] border-r border-[#EAE4D8]">
+        <div className="max-w-[480px] w-full mx-auto flex items-center min-h-[48px]">
           <img
             src="/assets/kusinapp-logo-horizontal.png"
             alt="KusinApp"
@@ -47,35 +47,53 @@ export default function AdminLogin({ onLoginSuccess, onSwitchToUserPortal }) {
           />
         </div>
 
-        <div className="flex flex-col justify-center flex-1 max-w-[520px] w-full mx-auto py-6 lg:py-8">
-          <div className="relative w-48 h-48 mx-auto lg:mx-0 mb-6 grid place-items-center">
-            <div className="absolute inset-2 rounded-full bg-[#FEF3C7]" aria-hidden="true" />
-            <img
-              src="/assets/onboard-cooking.png"
-              alt="KusinApp Kitchen Administration"
-              className="relative w-40 h-40 object-contain"
-            />
-          </div>
-          <p className="text-xs font-bold text-[#B45309] mb-2 m-0">
-            KusinApp Governance &amp; Operations
-          </p>
-          <h1 className="text-3xl sm:text-4xl font-display font-bold text-[#1C1917] leading-tight tracking-tight m-0">
+        <div className="flex flex-col justify-center flex-1 max-w-[480px] w-full mx-auto py-8">
+          <h1 className="text-4xl font-display font-bold text-[#1C1917] leading-tight tracking-tight m-0">
             Keep every recipe, ingredient, and price in order.
           </h1>
-          <p className="mt-3.5 text-sm sm:text-base text-[#57534E] leading-relaxed m-0">
-            Sign in with your administrative credentials to manage Filipino recipes, dietary
-            tags, market price estimates, and platform oversight.
+          <p className="mt-4 text-base text-[#57534E] leading-relaxed m-0">
+            Authorized portal for managing KusinApp&apos;s Filipino recipe database, dietary
+            metadata, market cost guides, and platform audit logs.
           </p>
+
+          <dl className="mt-8 pt-6 border-t border-[#EAE4D8] space-y-4">
+            <div>
+              <dt className="text-xs font-bold text-[#1C1917]">Catalog &amp; Market Costs</dt>
+              <dd className="mt-0.5 text-sm text-[#57534E]">
+                Publish regional Filipino dishes with verified ingredients, macros, and ₱ estimates.
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-bold text-[#1C1917]">Dietary &amp; Safety Tags</dt>
+              <dd className="mt-0.5 text-sm text-[#57534E]">
+                Maintain allergy and health-condition flags synced across Web and Mobile.
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-bold text-[#1C1917]">Role-Based Oversight</dt>
+              <dd className="mt-0.5 text-sm text-[#57534E]">
+                Every publish, edit, and moderation action is recorded in the Super Admin audit trail.
+              </dd>
+            </div>
+          </dl>
         </div>
 
-        <footer className="text-xs text-[#57534E] max-w-[520px] mx-auto w-full min-h-[36px] flex items-center">
+        <footer className="text-xs text-[#57534E] max-w-[480px] mx-auto w-full min-h-[36px] flex items-center">
           © 2026 KusinApp · Recipe &amp; Cost Management Platform
         </footer>
       </div>
 
       {/* RIGHT: Administrative Sign-In or Forgot Password */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 lg:p-16 bg-white">
+      <div className="flex-1 flex items-center justify-center px-5 py-8 sm:p-12 lg:p-16 bg-white">
         <div className="w-full max-w-[420px]">
+          <div className="lg:hidden mb-6">
+            <img
+              src="/assets/kusinapp-logo-horizontal.png"
+              alt="KusinApp"
+              className="h-9 w-auto max-w-[170px] object-contain"
+            />
+          </div>
+
           {isForgotPassword ? (
             <ForgotPassword
               isAdminPortal
@@ -83,11 +101,11 @@ export default function AdminLogin({ onLoginSuccess, onSwitchToUserPortal }) {
             />
           ) : (
             <div>
-              <div className="mb-7">
-                <p className="text-xs font-bold text-[#B45309] mb-1.5 m-0">
-                  Administrative Portal
-                </p>
-                <h2 className="text-2xl sm:text-[1.75rem] font-display font-bold text-[#1C1917] tracking-tight leading-tight">
+              <div className="mb-6">
+                <h1 className="lg:hidden text-2xl font-display font-bold text-[#1C1917] tracking-tight leading-tight">
+                  Admin Sign In
+                </h1>
+                <h2 className="hidden lg:block text-[1.75rem] font-display font-bold text-[#1C1917] tracking-tight leading-tight">
                   Admin &amp; Super Admin Sign In
                 </h2>
                 <p className="mt-1.5 text-sm text-[#57534E]">
@@ -112,7 +130,7 @@ export default function AdminLogin({ onLoginSuccess, onSwitchToUserPortal }) {
                   <input
                     id="admin-email"
                     type="email"
-                    className="w-full h-12 px-4 bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] rounded-xl text-[0.95rem] text-[#1C1917] placeholder:text-[#78716C] outline-none hover:border-[#D6CEC0] focus:border-[#F59E0B] focus:shadow-amber-ring transition-[border-color,background-color,box-shadow] disabled:opacity-60"
+                    className="w-full h-12 px-4 bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] rounded-xl text-[0.95rem] text-[#1C1917] placeholder:text-[#57534E] outline-none hover:border-[#D6CEC0] focus:border-[#F59E0B] focus:shadow-amber-ring transition-[border-color,background-color,box-shadow] disabled:opacity-60"
                     placeholder="admin@kusinapp.ph"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -121,14 +139,14 @@ export default function AdminLogin({ onLoginSuccess, onSwitchToUserPortal }) {
                   />
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex justify-between items-baseline">
+                <div className="flex flex-col gap-1">
+                  <div className="flex justify-between items-center">
                     <label htmlFor="admin-password" className="text-xs font-bold text-[#1C1917]">
                       Password
                     </label>
                     <button
                       type="button"
-                      className="border-0 bg-transparent p-0 text-xs font-bold text-[#B45309] hover:underline cursor-pointer"
+                      className="border-0 bg-transparent px-1 py-2 min-h-[40px] text-xs font-bold text-[#B45309] hover:underline cursor-pointer"
                       onClick={() => setIsForgotPassword(true)}
                     >
                       Forgot password?
@@ -146,7 +164,7 @@ export default function AdminLogin({ onLoginSuccess, onSwitchToUserPortal }) {
 
                 <button
                   type="submit"
-                  className="w-full h-12 py-3 px-6 btn-amber rounded-full text-sm font-bold shadow-sm inline-flex items-center justify-center gap-2 disabled:opacity-55 cursor-pointer"
+                  className="mt-1 w-full h-12 py-3 px-6 btn-amber rounded-full text-sm font-bold shadow-sm inline-flex items-center justify-center gap-2 disabled:opacity-55 cursor-pointer"
                   disabled={isSubmitting}
                 >
                   {isSubmitting && (
@@ -155,46 +173,25 @@ export default function AdminLogin({ onLoginSuccess, onSwitchToUserPortal }) {
                       aria-hidden="true"
                     />
                   )}
-                  <span>{isSubmitting ? "Verifying administrative access..." : "Sign In →"}</span>
+                  <span>{isSubmitting ? "Verifying access..." : "Sign In →"}</span>
                 </button>
               </form>
 
-              <div className="flex gap-3 items-start mt-6 p-4 bg-[#FAF7F2] border border-[#EAE4D8] rounded-xl text-xs text-[#57534E] leading-relaxed">
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                  className="shrink-0 text-[#B45309] mt-0.5"
-                >
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-                <div>
-                  <strong className="font-bold text-[#1C1917]">Role-based governance session.</strong>{" "}
-                  Access controls are enforced by role.
-                  <div className="mt-0.5 text-[#57534E]">
-                    Recipe updates and moderation actions are logged for Super Admin oversight.
-                  </div>
-                </div>
-              </div>
+              <p className="mt-5 text-xs text-[#57534E] leading-relaxed">
+                Role-based session. Recipe updates and moderation actions are logged for Super
+                Admin oversight.
+              </p>
 
               {typeof onSwitchToUserPortal === "function" && (
-                <p className="flex items-center justify-center gap-1.5 mt-7 text-xs font-medium text-[#57534E]">
-                  Looking for the user kitchen app?
+                <div className="mt-5 pt-5 border-t border-[#EAE4D8] flex items-center justify-center">
                   <button
                     type="button"
-                    className="border-0 bg-transparent p-0 font-bold text-[#B45309] hover:underline cursor-pointer"
+                    className="border-0 bg-transparent px-3 py-2 min-h-[44px] text-xs font-bold text-[#B45309] hover:underline cursor-pointer"
                     onClick={onSwitchToUserPortal}
                   >
-                    Return to KusinApp Web
+                    ← Return to KusinApp Web
                   </button>
-                </p>
+                </div>
               )}
             </div>
           )}

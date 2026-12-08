@@ -17,25 +17,54 @@ const HOME_INGREDIENT_CHIPS = [
   { id: "chicken", label: "Chicken" },
   { id: "fish", label: "Fish" },
   { id: "gulay", label: "Gulay" },
-  { id: "sabaw", label: "Sabaw" },
-  { id: "profile", label: "Match My Profile", highlight: true },
 ];
 
 const EAT_TODAY_TILES = [
-  { id: "quick", label: "Quick &\nEasy", icon: "clock-outline", bg: "#FFF7ED", border: "#FED7AA", accent: "#C2410C" },
-  { id: "budget", label: "Budget-\nFriendly", icon: "piggy-bank-outline", bg: "#F0FDF4", border: "#BBF7D0", accent: "#15803D" },
-  { id: "comfort", label: "Lutong\nBahay", icon: "home", bg: "#FEFCE8", border: "#FDE68A", accent: "#B45309" },
-  { id: "healthy", label: "Healthy\nChoices", icon: "carrot", bg: "#ECFDF5", border: "#A7F3D0", accent: "#15803D" },
-  { id: "sabaw", label: "Sabaw\nSpecials", icon: "fire", bg: "#FFF1F2", border: "#FECDD3", accent: "#DC2626" },
+  {
+    id: "quick",
+    label: "Quick & Easy",
+    sub: "≤ 35 mins",
+    icon: "clock-outline",
+    bg: "#FFF7ED",
+    border: "#FED7AA",
+    accent: "#C2410C",
+  },
+  {
+    id: "budget",
+    label: "Budget-Friendly",
+    sub: "≤ ₱65 / pax",
+    icon: "piggy-bank-outline",
+    bg: "#F0FDF4",
+    border: "#BBF7D0",
+    accent: "#15803D",
+  },
+  {
+    id: "comfort",
+    label: "Lutong Bahay",
+    sub: "Everyday ulam",
+    icon: "home",
+    bg: "#FEFCE8",
+    border: "#FDE68A",
+    accent: "#B45309",
+  },
+  {
+    id: "healthy",
+    label: "Healthy Choices",
+    sub: "Lighter bowls",
+    icon: "carrot",
+    bg: "#ECFDF5",
+    border: "#A7F3D0",
+    accent: "#15803D",
+  },
 ];
 
-function getBmiDotPercent(bmiValue) {
-  const n = Number(bmiValue);
-  if (!n || Number.isNaN(n)) return 0;
-  const clamped = Math.max(15, Math.min(35, n));
-  return Math.round(((clamped - 15) / 20) * 100);
-}
-
+/**
+ * Distilled Mobile Home Tab:
+ * - Compact merged Daily Plan + Budget strip (BMI moved to Profile tab).
+ * - 4 clean ingredient chips + separate Match My Profile toggle.
+ * - Photo-clean featured cards with zero repetitive amber "How To Cook" pills.
+ * - 2x2 mood grid (4 options) matching Web Home.
+ */
 export default function MobileHomeTab({
   first,
   ob,
@@ -46,14 +75,13 @@ export default function MobileHomeTab({
   setHomeChip,
   homeFeaturedRecipes,
   onOpenProfile,
-  onOpenRecipes,
+  onOpenMealPlan,
+  onViewAllRecipes,
   onOpenRecipeDetail,
   onJumpToStyle,
   onEditBudget,
-  onOpenBmiAction,
 }) {
-  const hasBmi = Boolean(ob && Number(ob.bmi) > 0);
-  const bmiDotLeft = getBmiDotPercent(ob?.bmi);
+  const isProfileFilter = homeChip === "profile";
 
   return (
     <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
@@ -71,119 +99,83 @@ export default function MobileHomeTab({
           onPress={onOpenProfile}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel="Open profile and settings"
+          accessibilityLabel="Open profile and health details"
         >
           <Text style={s.avatarTxt}>{first[0]?.toUpperCase() || "K"}</Text>
         </TouchableOpacity>
       </FadeIn>
 
-      {/* 2-Column Daily Summary Cards: Calories Planned + Today's Food Budget */}
-      <FadeIn delay={30} style={s.summaryRow}>
-        <View style={[s.summaryCard, s.summaryCardAmber]}>
-          <View style={s.summaryHeadRow}>
-            <Text style={s.summaryTiny}>Calories planned</Text>
-            <Text style={s.summaryPctTxt}>{plannedSummary.pctKcal}%</Text>
-          </View>
-          <Text style={s.summaryBig}>
-            {plannedSummary.totalKcal}
-            <Text style={s.summaryUnit}> / {plannedSummary.targetKcal}</Text>
-          </Text>
-          <View style={s.kcalTrack}>
-            <View
-              style={[
-                s.kcalFill,
-                { width: `${Math.max(plannedSummary.totalKcal > 0 ? 6 : 0, plannedSummary.pctKcal)}%` },
-              ]}
-            />
-          </View>
-          <Text style={s.summaryAmberSub}>
-            {plannedSummary.remainingKcal} kcal remaining
-          </Text>
-        </View>
-
+      {/* Compact Merged Today's Plan + Budget Strip */}
+      <FadeIn delay={25} style={s.todayStrip}>
         <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={onEditBudget}
+          style={s.todayHalf}
+          activeOpacity={0.8}
+          onPress={onOpenMealPlan}
           accessibilityRole="button"
-          accessibilityLabel={`Today's food budget, ${plannedSummary.remainingBudget} pesos left. Tap to edit daily budget.`}
-          style={[s.summaryCard, s.summaryCardGreen]}
+          accessibilityLabel={`Today's meal plan: ${plannedSummary.totalKcal} of ${plannedSummary.targetKcal} calories planned. Tap to open meal plan.`}
         >
-          <View style={s.summaryHeadRow}>
-            <Text style={s.summaryTiny}>Daily budget</Text>
-            <Text style={s.editBudgetLink}>Edit</Text>
+          <View style={s.todayTopRow}>
+            <Text style={s.todayLabel}>Today&apos;s Plan</Text>
+            <Text style={s.todayActionAmber}>Meal Plan ›</Text>
           </View>
-          <Text style={s.summaryBig}>
-            ₱{plannedSummary.remainingBudget}
-            <Text style={s.summaryUnit}> left</Text>
+          <Text style={s.todayVal}>
+            {plannedSummary.totalKcal}
+            <Text style={s.todayUnit}> / {plannedSummary.targetKcal} kcal</Text>
           </Text>
-          <View style={s.budgetTrack}>
+          <View style={s.progressTrackAmber}>
             <View
               style={[
-                s.budgetFill,
+                s.progressFillAmber,
                 {
-                  width: `${Math.max(plannedSummary.spentBudget > 0 ? 6 : 0, plannedSummary.pctBudget)}%`,
+                  width: `${Math.max(
+                    plannedSummary.totalKcal > 0 ? 6 : 0,
+                    plannedSummary.pctKcal
+                  )}%`,
                 },
               ]}
             />
           </View>
-          <Text style={s.summaryMutedSub}>
+          <Text style={s.todaySub}>{plannedSummary.count} of 4 meals planned</Text>
+        </TouchableOpacity>
+
+        <View style={s.todayDivider} />
+
+        <TouchableOpacity
+          style={s.todayHalf}
+          activeOpacity={0.8}
+          onPress={onEditBudget}
+          accessibilityRole="button"
+          accessibilityLabel={`Daily food budget: ${plannedSummary.remainingBudget} pesos left out of ${plannedSummary.dailyBudget}. Tap to edit budget.`}
+        >
+          <View style={s.todayTopRow}>
+            <Text style={s.todayLabel}>Daily Budget</Text>
+            <Text style={s.todayActionGreen}>Edit</Text>
+          </View>
+          <Text style={s.todayVal}>
+            ₱{plannedSummary.remainingBudget}
+            <Text style={s.todayUnit}> left</Text>
+          </Text>
+          <View style={s.progressTrackGreen}>
+            <View
+              style={[
+                s.progressFillGreen,
+                {
+                  width: `${Math.max(
+                    plannedSummary.spentBudget > 0 ? 6 : 0,
+                    plannedSummary.pctBudget
+                  )}%`,
+                },
+              ]}
+            />
+          </View>
+          <Text style={s.todaySub}>
             ₱{plannedSummary.spentBudget} of ₱{plannedSummary.dailyBudget} / pax
           </Text>
         </TouchableOpacity>
       </FadeIn>
 
-      {/* Truthful BMI Card (Honest empty state when !ob — zero fabricated 22.4 Normal!) */}
-      <FadeIn delay={60} style={s.bmiCard}>
-        <View style={s.bmiHeader}>
-          <Text style={s.bmiTitle}>Your BMI</Text>
-          <TouchableOpacity
-            onPress={onOpenBmiAction}
-            activeOpacity={0.7}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityRole="button"
-            accessibilityLabel={hasBmi ? "Update BMI details" : "Set up your BMI profile"}
-          >
-            <Text style={s.bmiLink}>{hasBmi ? "Update Details ›" : "Set Up Profile ›"}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {hasBmi ? (
-          <>
-            <View style={s.bmiBadgeWrap}>
-              <View style={s.bmiStatusPill}>
-                <Text style={s.bmiStatusTxt}>{ob.bmiCategory || "Healthy range"}</Text>
-              </View>
-            </View>
-
-            <View style={s.bmiTrackWrap}>
-              <View style={s.bmiTrack}>
-                <View style={[s.bmiSeg, { flex: 18, backgroundColor: "#3B82F6" }]} />
-                <View style={[s.bmiSeg, { flex: 33, backgroundColor: "#15803D" }]} />
-                <View style={[s.bmiSeg, { flex: 25, backgroundColor: "#F59E0B" }]} />
-                <View style={[s.bmiSeg, { flex: 24, backgroundColor: "#DC2626" }]} />
-              </View>
-              <View style={[s.bmiDot, { left: `${bmiDotLeft}%` }]} />
-            </View>
-
-            <View style={s.bmiScaleRow}>
-              <Text style={s.bmiScaleMark}>18.5</Text>
-              <Text style={s.bmiBigNumber}>{ob.bmi}</Text>
-              <Text style={s.bmiScaleMark}>25.0</Text>
-              <Text style={s.bmiScaleMark}>30.0</Text>
-            </View>
-          </>
-        ) : (
-          <View style={s.bmiEmptyWrap}>
-            <Text style={s.bmiEmptyTitle}>No health metrics saved yet</Text>
-            <Text style={s.bmiEmptySub}>
-              Complete your quick Kusina profile to calculate your BMI, daily calories, and safe allergy matches.
-            </Text>
-          </View>
-        )}
-      </FadeIn>
-
-      {/* What's Cooking in Your Kitchen? Search + Chips */}
-      <FadeIn delay={90} style={{ marginTop: 18 }}>
+      {/* What's Cooking in Your Kitchen? Search + 4 Core Chips + Separate Profile Toggle */}
+      <FadeIn delay={60} style={{ marginTop: 18 }}>
         <Text style={s.sectionHeading}>What&apos;s Cooking in Your Kitchen?</Text>
         <View style={s.homeSearchWrap}>
           <Icon name="search" size={16} color={colors.inkMuted} />
@@ -191,8 +183,8 @@ export default function MobileHomeTab({
             style={s.homeSearchInput}
             value={homeQuery}
             onChangeText={setHomeQuery}
-            placeholder="Search recipes or ingredients..."
-            placeholderTextColor="#78716C"
+            placeholder="Search Adobo, Bangus, Sinigang..."
+            placeholderTextColor="#57534E"
             accessibilityLabel="Search recipes or ingredients"
           />
           {homeQuery ? (
@@ -207,11 +199,7 @@ export default function MobileHomeTab({
           ) : null}
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={s.chipStrip}
-        >
+        <View style={s.chipsRow}>
           {HOME_INGREDIENT_CHIPS.map((chip) => {
             const active = homeChip === chip.id;
             return (
@@ -220,38 +208,46 @@ export default function MobileHomeTab({
                 onPress={() => setHomeChip(chip.id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                style={[
-                  s.ingChip,
-                  chip.highlight && !active && s.ingChipHighlight,
-                  active && s.ingChipActive,
-                ]}
+                style={[s.ingChip, active && s.ingChipActive]}
               >
-                <Text
-                  style={[
-                    s.ingChipTxt,
-                    chip.highlight && !active && s.ingChipTxtHighlight,
-                    active && s.ingChipTxtActive,
-                  ]}
-                >
-                  {chip.label}
-                </Text>
+                <Text style={[s.ingChipTxt, active && s.ingChipTxtActive]}>{chip.label}</Text>
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
+        </View>
+
+        {ob ? (
+          <TouchableOpacity
+            onPress={() => setHomeChip(isProfileFilter ? "all" : "profile")}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: isProfileFilter }}
+            style={[s.profileTogglePill, isProfileFilter && s.profileTogglePillActive]}
+          >
+            <Icon
+              name={isProfileFilter ? "check-circle" : "sliders"}
+              size={15}
+              color={isProfileFilter ? colors.green : colors.primaryDark}
+            />
+            <Text style={[s.profileToggleTxt, isProfileFilter && s.profileToggleTxtActive]}>
+              {isProfileFilter
+                ? "Showing dishes matched to your health profile"
+                : "Filter by my health & taste profile"}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </FadeIn>
 
       {/* Featured Filipino Recipes */}
-      <FadeIn delay={120} style={{ marginTop: 18 }}>
+      <FadeIn delay={95} style={{ marginTop: 20 }}>
         <View style={s.sectionHeaderRow}>
           <Text style={s.sectionHeading}>Featured Filipino Recipes</Text>
           <TouchableOpacity
-            onPress={onOpenRecipes}
+            onPress={onViewAllRecipes}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             accessibilityRole="button"
             accessibilityLabel="View all recipes"
           >
-            <Text style={s.viewAllTxt}>View All</Text>
+            <Text style={s.viewAllTxt}>View All →</Text>
           </TouchableOpacity>
         </View>
 
@@ -269,92 +265,77 @@ export default function MobileHomeTab({
               Math.round((Number(r.estimatedCostPhp) || 0) / Math.max(1, Number(r.servings) || 2))
             );
             const isHighMatch = ob && r._score >= 50;
+            const shortRegion = r.region?.split(" / ")[0] || "Filipino Classic";
+
             return (
               <ScalePress
                 key={r.id}
-                style={s.puertaCard}
+                style={s.recipeCard}
                 onPress={() => onOpenRecipeDetail(r)}
                 accessibilityRole="button"
-                accessibilityLabel={`${r.title}, ${r.caloriesPerServing} calories, estimated ${perPax} pesos per serving`}
+                accessibilityLabel={`${r.title}, ${mins} minutes, ${r.caloriesPerServing} calories, estimated ${perPax} pesos per serving`}
               >
-                <View style={s.puertaThumbWrap}>
-                  <RecipeCoverMobile recipe={r} height={84} borderRadius={12} />
-                  <View style={s.thumbTimeBadge}>
-                    <Text style={s.thumbTimeTxt}>{mins}m</Text>
-                  </View>
+                <View style={s.recipeThumbWrap}>
+                  <RecipeCoverMobile recipe={r} height={82} borderRadius={12} />
                 </View>
 
-                <View style={s.puertaCardBody}>
-                  <Text style={s.puertaTitle} numberOfLines={1}>
+                <View style={s.recipeCardBody}>
+                  <Text style={s.recipeTitle} numberOfLines={1}>
                     {r.title}
                   </Text>
-                  <Text style={s.puertaMeta}>
-                    {r.caloriesPerServing} kcal · ₱{perPax}/pax
+                  <Text style={s.recipeMeta}>
+                    {mins} mins · {r.caloriesPerServing} kcal ·{" "}
+                    <Text style={s.recipePrice}>₱{perPax}/pax</Text>
                   </Text>
-                  <View style={s.puertaBottomRow}>
-                    <View
-                      style={[
-                        s.statusChip,
-                        isHighMatch ? s.statusChipGreen : s.statusChipAmber,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          s.statusChipTxt,
-                          isHighMatch ? s.statusChipTxtGreen : s.statusChipTxtAmber,
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {isHighMatch
-                          ? "✓ Fits your profile"
-                          : r.region?.split(" / ")[0] || "Filipino Classic"}
-                      </Text>
-                    </View>
-                    <View style={s.howToCookBtn}>
-                      <Text style={s.howToCookTxt}>How To Cook</Text>
-                    </View>
-                  </View>
+                  <Text
+                    style={[
+                      s.recipeFootnote,
+                      isHighMatch && { color: colors.green, fontWeight: "700" },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {isHighMatch ? "✓ Fits your profile" : shortRegion}
+                  </Text>
                 </View>
+
+                <Icon name="chevron-right" size={18} color={colors.inkMuted} />
               </ScalePress>
             );
           })
         )}
       </FadeIn>
 
-      {/* What's to Eat Today? */}
-      <FadeIn delay={150} style={{ marginTop: 18 }}>
+      {/* What's to Eat Today? — 2x2 Grid (4 Moods) */}
+      <FadeIn delay={130} style={{ marginTop: 20 }}>
         <Text style={s.sectionHeading}>What&apos;s to Eat Today?</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={s.tilesRow}
-        >
+        <View style={s.moodGrid}>
           {EAT_TODAY_TILES.map((tile) => (
             <TouchableOpacity
               key={tile.id}
               onPress={() => onJumpToStyle(tile.id)}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel={`Filter recipes by ${tile.label.replace("\n", " ")}`}
-              style={[s.eatTile, { backgroundColor: tile.bg, borderColor: tile.border }]}
+              accessibilityLabel={`Filter recipes by ${tile.label}, ${tile.sub}`}
+              style={[s.moodCard, { backgroundColor: tile.bg, borderColor: tile.border }]}
             >
               <Icon name={tile.icon} size={20} color={tile.accent} />
-              <Text style={s.eatTileTxt}>{tile.label}</Text>
+              <Text style={s.moodTitle}>{tile.label}</Text>
+              <Text style={s.moodSub}>{tile.sub}</Text>
             </TouchableOpacity>
           ))}
-        </ScrollView>
+        </View>
       </FadeIn>
     </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  scroll: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 116 },
+  scroll: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 108 },
   topHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 16,
+    marginBottom: 14,
   },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   topLogo: { width: 38, height: 38 },
@@ -372,96 +353,55 @@ const s = StyleSheet.create({
   },
   avatarTxt: { fontSize: 15, fontWeight: "800", color: colors.primaryDark },
 
-  summaryRow: { flexDirection: "row", gap: 10 },
-  summaryCard: {
-    flex: 1,
-    borderRadius: 16,
-    padding: 13,
-    borderWidth: 1,
-    ...shadow.card,
-  },
-  summaryCardAmber: { backgroundColor: colors.surfaceTint, borderColor: colors.primaryGlow },
-  summaryCardGreen: { backgroundColor: "#F7FEF9", borderColor: "#BBF7D0" },
-  summaryHeadRow: {
+  todayStrip: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  summaryTiny: { fontSize: 11, fontWeight: "700", color: colors.inkMuted },
-  summaryPctTxt: { fontSize: 11, fontWeight: "800", color: colors.primaryDark },
-  editBudgetLink: { fontSize: 11, fontWeight: "700", color: colors.green },
-  summaryBig: { fontSize: 16, fontWeight: "800", color: colors.ink, marginTop: 4 },
-  summaryUnit: { fontSize: 11.5, fontWeight: "600", color: colors.inkMuted },
-  kcalTrack: {
-    height: 6,
-    borderRadius: 4,
-    backgroundColor: colors.primarySoft,
-    marginTop: 8,
-    overflow: "hidden",
-  },
-  kcalFill: { height: "100%", borderRadius: 4, backgroundColor: colors.primary },
-  summaryAmberSub: { fontSize: 11, fontWeight: "700", color: colors.primaryDark, marginTop: 6 },
-  budgetTrack: {
-    height: 6,
-    borderRadius: 4,
-    backgroundColor: colors.greenSoft,
-    marginTop: 8,
-    overflow: "hidden",
-  },
-  budgetFill: { height: "100%", borderRadius: 4, backgroundColor: colors.green },
-  summaryMutedSub: { fontSize: 11, color: colors.inkMuted, marginTop: 6 },
-
-  bmiCard: {
-    marginTop: 12,
     backgroundColor: colors.surface,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 15,
+    padding: 13,
     ...shadow.card,
   },
-  bmiHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  bmiTitle: { fontSize: 14, fontWeight: "800", color: colors.ink },
-  bmiLink: { fontSize: 12.5, fontWeight: "700", color: colors.primaryDark },
-  bmiBadgeWrap: { alignItems: "center", marginTop: 6, marginBottom: 8 },
-  bmiStatusPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 99,
-    backgroundColor: colors.greenSoft,
+  todayHalf: { flex: 1 },
+  todayDivider: {
+    width: 1,
+    backgroundColor: colors.border,
+    marginHorizontal: 12,
   },
-  bmiStatusTxt: { fontSize: 11.5, fontWeight: "800", color: colors.green },
-  bmiTrackWrap: { position: "relative", justifyContent: "center", height: 16 },
-  bmiTrack: { flexDirection: "row", height: 6, borderRadius: 4, overflow: "hidden", gap: 2 },
-  bmiSeg: { height: "100%", borderRadius: 3 },
-  bmiDot: {
-    position: "absolute",
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: colors.surface,
-    borderWidth: 3,
-    borderColor: colors.green,
-    marginLeft: -7,
-  },
-  bmiScaleRow: {
+  todayTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "baseline",
-    marginTop: 6,
+    alignItems: "center",
   },
-  bmiScaleMark: { fontSize: 11, fontWeight: "600", color: colors.inkMuted },
-  bmiBigNumber: { fontSize: 20, fontWeight: "800", color: colors.green },
-  bmiEmptyWrap: { marginTop: 8 },
-  bmiEmptyTitle: { fontSize: 13.5, fontWeight: "700", color: colors.ink },
-  bmiEmptySub: { fontSize: 12, color: colors.inkMuted, marginTop: 3, lineHeight: 17 },
+  todayLabel: { fontSize: 12, fontWeight: "700", color: colors.inkMuted },
+  todayActionAmber: { fontSize: 12, fontWeight: "700", color: colors.primaryDark },
+  todayActionGreen: { fontSize: 12, fontWeight: "700", color: colors.green },
+  todayVal: { fontSize: 16, fontWeight: "800", color: colors.ink, marginTop: 4 },
+  todayUnit: { fontSize: 12, fontWeight: "600", color: colors.inkMuted },
+  progressTrackAmber: {
+    height: 5,
+    borderRadius: 4,
+    backgroundColor: colors.primarySoft,
+    marginTop: 7,
+    overflow: "hidden",
+  },
+  progressFillAmber: { height: "100%", borderRadius: 4, backgroundColor: colors.primary },
+  progressTrackGreen: {
+    height: 5,
+    borderRadius: 4,
+    backgroundColor: colors.greenSoft,
+    marginTop: 7,
+    overflow: "hidden",
+  },
+  progressFillGreen: { height: "100%", borderRadius: 4, backgroundColor: colors.green },
+  todaySub: { fontSize: 11.5, color: colors.inkMuted, marginTop: 5 },
 
   sectionHeading: { fontSize: 16.5, fontWeight: "800", color: colors.ink, marginBottom: 10 },
   sectionHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 4,
   },
   viewAllTxt: { fontSize: 13, fontWeight: "700", color: colors.primaryDark },
   homeSearchWrap: {
@@ -477,25 +417,44 @@ const s = StyleSheet.create({
     marginBottom: 10,
   },
   homeSearchInput: { flex: 1, fontSize: 14, color: colors.ink, paddingVertical: 10 },
-  chipStrip: { gap: 8, paddingVertical: 2 },
+  chipsRow: { flexDirection: "row", gap: 8 },
   ingChip: {
-    minHeight: 38,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    flex: 1,
+    minHeight: 40,
     borderRadius: 999,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
+    alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 8,
   },
-  ingChipHighlight: { backgroundColor: colors.surfaceTint, borderColor: colors.primary },
   ingChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   ingChipTxt: { fontSize: 12.5, fontWeight: "700", color: colors.inkMuted },
-  ingChipTxtHighlight: { color: colors.primaryDark },
   ingChipTxtActive: { color: colors.primaryInk },
-
-  puertaCard: {
+  profileTogglePill: {
+    marginTop: 10,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceTint,
+    borderWidth: 1,
+    borderColor: colors.primaryGlow,
     flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  profileTogglePillActive: {
+    backgroundColor: colors.greenSoft,
+    borderColor: "#86EFAC",
+  },
+  profileToggleTxt: { fontSize: 12.5, fontWeight: "700", color: colors.primaryDark, flex: 1 },
+  profileToggleTxtActive: { color: colors.green },
+
+  recipeCard: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     backgroundColor: colors.surface,
     borderRadius: 16,
@@ -505,54 +464,29 @@ const s = StyleSheet.create({
     marginBottom: 10,
     ...shadow.card,
   },
-  puertaThumbWrap: { width: 88, height: 84, position: "relative" },
-  thumbTimeBadge: {
-    position: "absolute",
-    bottom: 5,
-    right: 5,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: "rgba(28,25,23,0.82)",
-  },
-  thumbTimeTxt: { fontSize: 10, fontWeight: "800", color: "#FFFFFF" },
-  puertaCardBody: { flex: 1, justifyContent: "space-between" },
-  puertaTitle: { fontSize: 14.5, fontWeight: "800", color: colors.ink },
-  puertaMeta: { fontSize: 12, color: colors.inkMuted, marginTop: 2 },
-  puertaBottomRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 6,
-    marginTop: 8,
-  },
-  statusChip: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, flexShrink: 1 },
-  statusChipGreen: { backgroundColor: colors.greenSoft },
-  statusChipAmber: { backgroundColor: colors.surfaceTint },
-  statusChipTxt: { fontSize: 11, fontWeight: "700" },
-  statusChipTxtGreen: { color: colors.green },
-  statusChipTxtAmber: { color: colors.primaryDark },
-  howToCookBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: colors.primary,
-  },
-  howToCookTxt: { fontSize: 11.5, fontWeight: "800", color: colors.primaryInk },
+  recipeThumbWrap: { width: 82, height: 82 },
+  recipeCardBody: { flex: 1, justifyContent: "center", gap: 4 },
+  recipeTitle: { fontSize: 15, fontWeight: "800", color: colors.ink },
+  recipeMeta: { fontSize: 12.5, color: colors.inkMuted },
+  recipePrice: { fontWeight: "800", color: colors.primaryDark },
+  recipeFootnote: { fontSize: 12, color: colors.inkMuted },
 
-  tilesRow: { gap: 10, paddingVertical: 4 },
-  eatTile: {
-    width: 82,
-    minHeight: 84,
+  moodGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: 10,
+  },
+  moodCard: {
+    width: "48.4%",
+    minHeight: 92,
     borderRadius: 16,
     borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 6,
-    paddingVertical: 10,
-    gap: 6,
+    padding: 13,
+    justifyContent: "space-between",
   },
-  eatTileTxt: { fontSize: 11, fontWeight: "700", color: colors.ink, textAlign: "center" },
+  moodTitle: { fontSize: 14, fontWeight: "800", color: colors.ink, marginTop: 8 },
+  moodSub: { fontSize: 12, color: colors.inkMuted, marginTop: 2 },
 
   emptyMini: {
     padding: 18,
