@@ -5,42 +5,128 @@ import SuperAdminOversight from "./SuperAdminOversight";
 import AdminProfile from "./AdminProfile";
 import ConfirmationModal from "../common/ConfirmationModal";
 
-/**
- * Largest-remainder percentage allocation so regional percentages always sum cleanly to 100%.
- * Fixes the 101% rounding mismatch spotted in the Admin Dashboard prototype.
- */
-function computeExactRegionPercentages(recipes) {
+function computeExactRegionBreakdown(recipes) {
   const total = recipes.length;
   if (total === 0) return [];
 
-  const countsMap = {};
+  const buckets = { Luzon: 0, Visayas: 0, Mindanao: 0, Nationwide: 0 };
   for (const r of recipes) {
-    const reg = r.region || "Other";
-    countsMap[reg] = (countsMap[reg] || 0) + 1;
+    const reg = (r.region || "").toLowerCase();
+    if (reg.includes("visayan")) buckets.Visayas += 1;
+    else if (reg.includes("mindanao")) buckets.Mindanao += 1;
+    else if (
+      reg.includes("luzon") ||
+      reg.includes("tagalog") ||
+      reg.includes("ilocano") ||
+      reg.includes("bicol") ||
+      reg.includes("kapampangan")
+    ) {
+      buckets.Luzon += 1;
+    } else {
+      buckets.Nationwide += 1;
+    }
   }
 
-  const entries = Object.entries(countsMap)
-    .map(([region, count]) => {
+  const entries = Object.entries(buckets)
+    .filter(([, count]) => count > 0)
+    .map(([label, count]) => {
       const exact = (count / total) * 100;
-      const floored = Math.floor(exact);
-      return { region, count, pct: floored, remainder: exact - floored };
-    })
-    .sort((a, b) => b.count - a.count);
+      return { label, count, floored: Math.floor(exact), remainder: exact - Math.floor(exact) };
+    });
 
-  let remaining = 100 - entries.reduce((sum, e) => sum + e.pct, 0);
+  let remaining = 100 - entries.reduce((sum, e) => sum + e.floored, 0);
   const byRemainder = [...entries].sort((a, b) => b.remainder - a.remainder);
-  for (let i = 0; i < remaining && i < byRemainder.length; i++) {
-    byRemainder[i].pct += 1;
+  for (let i = 0; i < byRemainder.length && remaining > 0; i += 1) {
+    byRemainder[i].floored += 1;
+    remaining -= 1;
   }
 
-  return entries;
+  return entries
+    .map((e) => ({ label: e.label, count: e.count, pct: e.floored }))
+    .sort((a, b) => b.count - a.count);
+}
+
+function formatPhtNow() {
+  try {
+    const d = new Date();
+    const datePart = d.toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "Asia/Manila",
+    });
+    const timePart = d.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: "Asia/Manila",
+    });
+    return `${datePart}  ·  ${timePart} PHT`;
+  } catch {
+    return "KusinApp Admin · PHT";
+  }
+}
+
+function formatShortTimestamp(ts) {
+  if (!ts) return "Just now";
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return "Just now";
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function NavIcon({ name }) {
+  const props = {
+    width: 16,
+    height: 16,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+  };
+  if (name === "dashboard") {
+    return (
+      <svg {...props}>
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+      </svg>
+    );
+  }
+  if (name === "recipes") {
+    return (
+      <svg {...props}>
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+      </svg>
+    );
+  }
+  if (name === "logs") {
+    return (
+      <svg {...props}>
+        <circle cx="12" cy="12" r="9" />
+        <polyline points="12 7 12 12 15 14" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...props}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+    </svg>
+  );
 }
 
 /**
- * Unified Admin & Super Admin Governance Portal (US-14, US-16, US-19, US-22, US-26, US-27)
- * Features a responsive collapsible sidebar matching the KusinApp Admin/Super Admin design,
- * with live synchronized Dashboard KPIs, Recipe Management, Super Admin Content Oversight,
- * and Account & Security settings.
+ * 1:1 Figma-faithful Admin & Super Admin Portal (ADMIN - Dashboard, Recipe Management, Activity Logs).
  */
 export default function AdminPortal({
   user,
@@ -50,148 +136,119 @@ export default function AdminPortal({
   onSwitchToUserPortal,
 }) {
   const isSuperAdmin = profile?.role === "super_admin";
-  const [activeSection, setActiveSection] = useState("dashboard"); // 'dashboard' | 'recipes' | 'oversight' | 'profile'
+  const [activeSection, setActiveSection] = useState("dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-
-  // Live synced data for Dashboard consistency across all modules
-  const [recipes, setRecipes] = useState([]);
-  const [loadingRecipes, setLoadingRecipes] = useState(true);
-  const [logs, setLogs] = useState([]);
-
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  useEffect(() => {
-    const unsub = subscribeRecipes(
-      (list) => {
-        setRecipes(list);
-        setLoadingRecipes(false);
-      },
-      {
-        includeDrafts: true,
-        onError: () => setLoadingRecipes(false),
-      }
-    );
-    return () => unsub();
-  }, []);
+  const [recipes, setRecipes] = useState([]);
+  const [logs, setLogs] = useState([]);
 
   useEffect(() => {
-    if (!isSuperAdmin) return undefined;
-    const unsub = subscribeContentChangeLogs(
-      profile?.role,
-      (list) => setLogs(list),
-      () => setLogs([])
-    );
-    return () => unsub();
+    const unsubRecipes = subscribeRecipes(setRecipes, { includeDrafts: true });
+    const unsubLogs = isSuperAdmin
+      ? subscribeContentChangeLogs(profile?.role || "super_admin", setLogs)
+      : () => {};
+    return () => {
+      unsubRecipes?.();
+      unsubLogs?.();
+    };
   }, [isSuperAdmin, profile?.role]);
 
-  const stats = useMemo(() => {
+  const displayName = user?.displayName || profile?.displayName || "Admin";
+  const initials = displayName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+
+  const kpis = useMemo(() => {
+    const total = recipes.length;
     const published = recipes.filter((r) => r.status === "published").length;
-    const drafts = recipes.length - published;
-    const withPhotos = recipes.filter((r) => Boolean(r.imageUrl)).length;
-    const photoCoverage = recipes.length > 0 ? Math.round((withPhotos / recipes.length) * 100) : 0;
-    const regions = computeExactRegionPercentages(recipes);
+    const drafts = total - published;
+    const withPhoto = recipes.filter((r) => Boolean(r.imageUrl)).length;
+    const photoCoveragePct = total > 0 ? Math.round((withPhoto / total) * 100) : 0;
+    const ingredientSet = new Set();
+    for (const r of recipes) {
+      for (const ing of r.ingredients || []) {
+        if (ing?.name) ingredientSet.add(String(ing.name).trim().toLowerCase());
+      }
+    }
     return {
-      total: recipes.length,
+      total,
       published,
       drafts,
-      missingPhotos: recipes.length - withPhotos,
-      photoCoverage,
-      regions,
-      regionsCount: regions.length,
+      withPhoto,
+      missingPhoto: total - withPhoto,
+      photoCoveragePct,
+      uniqueIngredients: ingredientSet.size,
+      logCount: logs.length,
     };
-  }, [recipes]);
+  }, [recipes, logs]);
+
+  const regionBreakdown = useMemo(() => computeExactRegionBreakdown(recipes), [recipes]);
+  const recentLogs = useMemo(() => logs.slice(0, 5), [logs]);
 
   const navItems = [
-    { id: "dashboard", label: "Dashboard", short: "DB", badge: "Live" },
-    { id: "recipes", label: "Recipe Management", short: "RM", badge: "US-16" },
-    ...(isSuperAdmin
-      ? [{ id: "oversight", label: "Content Oversight", short: "CO", badge: "US-26" }]
-      : []),
+    { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+    { id: "recipes", label: "Recipe Management", icon: "recipes" },
     {
-      id: "profile",
-      label: "Account & Security",
-      short: "AS",
-      badge: isSuperAdmin ? "US-27" : "US-19",
+      id: "oversight",
+      label: isSuperAdmin ? "Activity Logs" : "Activity Logs",
+      icon: "logs",
     },
+    { id: "profile", label: "Account & Security", icon: "profile" },
   ];
 
-  const first = (user?.displayName || profile?.displayName || "Admin").split(" ")[0];
+  const selectSection = (id) => {
+    setActiveSection(id);
+    setMobileNavOpen(false);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
-  const handleConfirmLogout = async () => {
+  const confirmSignOut = async () => {
     setSigningOut(true);
     try {
-      if (typeof onLogout === "function") await onLogout();
+      await onLogout?.();
     } finally {
       setSigningOut(false);
       setLogoutModalOpen(false);
     }
   };
 
-  const selectSection = (id) => {
-    setActiveSection(id);
-    setMobileNavOpen(false);
-  };
-
   return (
-    <div className="min-h-screen bg-[#FAF8F4] flex">
-      {/* Desktop Collapsible Left Sidebar */}
+    <div className="min-h-screen bg-[#F8F9FA] flex">
+      {/* Desktop Flat White Left Sidebar (1:1 Figma ADMIN) */}
       <aside
-        className={`hidden lg:flex flex-col bg-white border-r border-slate-200 transition-all duration-200 shrink-0 ${
-          sidebarCollapsed ? "w-[76px]" : "w-[264px]"
+        className={`hidden md:flex flex-col bg-white border-r border-[#EBEBEB] sticky top-0 h-screen transition-all duration-200 shrink-0 ${
+          sidebarCollapsed ? "w-[68px]" : "w-[228px]"
         }`}
       >
-        <div className="h-20 px-4 border-b border-slate-100 flex items-center justify-between gap-2">
-          {!sidebarCollapsed ? (
+        <div
+          className={`h-[64px] px-4 border-b border-[#F3F4F6] flex items-center ${
+            sidebarCollapsed ? "justify-center" : "justify-between"
+          }`}
+        >
+          {!sidebarCollapsed && (
             <img
               src="/assets/kusinapp-logo-horizontal.png"
               alt="KusinApp"
-              className="h-10 w-auto object-contain"
+              className="h-8 w-auto object-contain"
             />
-          ) : (
-            <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 font-extrabold text-sm grid place-items-center mx-auto">
-              K
-            </div>
           )}
-          {!sidebarCollapsed && (
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed(true)}
-              aria-label="Collapse sidebar"
-              className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 grid place-items-center cursor-pointer"
-            >
-              ‹
-            </button>
-          )}
-        </div>
-
-        {sidebarCollapsed && (
           <button
             type="button"
-            onClick={() => setSidebarCollapsed(false)}
-            aria-label="Expand sidebar"
-            className="mx-auto mt-3 w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 grid place-items-center cursor-pointer"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="w-7 h-7 rounded-lg text-[#9CA3AF] hover:text-[#111827] hover:bg-[#F3F4F6] grid place-items-center text-xs cursor-pointer border-0 bg-transparent"
           >
-            ›
+            {sidebarCollapsed ? "»" : "«"}
           </button>
-        )}
+        </div>
 
-        <div className="p-3 flex-1 space-y-1.5">
-          {!sidebarCollapsed && (
-            <div className="px-3 pt-1 pb-2">
-              <span
-                className={`inline-block px-2.5 py-1 rounded-full text-[10.5px] font-extrabold tracking-wider uppercase ${
-                  isSuperAdmin
-                    ? "bg-slate-900 text-amber-400"
-                    : "bg-amber-100 text-amber-800"
-                }`}
-              >
-                {isSuperAdmin ? "Super Admin" : "Admin Portal"}
-              </span>
-            </div>
-          )}
-
+        <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Admin sidebar">
           {navItems.map((item) => {
             const active = activeSection === item.id;
             return (
@@ -199,125 +256,97 @@ export default function AdminPortal({
                 key={item.id}
                 type="button"
                 onClick={() => selectSection(item.id)}
-                title={item.label}
-                className={`w-full h-11 px-3 rounded-xl text-xs font-extrabold flex items-center transition-all cursor-pointer ${
-                  sidebarCollapsed ? "justify-center" : "justify-between"
-                } ${
+                title={sidebarCollapsed ? item.label : undefined}
+                className={`w-full flex items-center ${
+                  sidebarCollapsed ? "justify-center px-0" : "gap-2.5 px-3"
+                } h-10 rounded-[10px] text-xs transition-all cursor-pointer border-0 ${
                   active
-                    ? "bg-amber-500 text-white shadow-sm"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-[#F59E0B] text-white font-bold shadow-[0_4px_12px_rgba(245,158,11,0.28)]"
+                    : "bg-transparent text-[#4B5563] font-medium hover:bg-[#F3F4F6] hover:text-[#111827]"
                 }`}
               >
-                <span>{sidebarCollapsed ? item.short : item.label}</span>
-                {!sidebarCollapsed && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                      active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
+                <NavIcon name={item.icon} />
+                {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
               </button>
             );
           })}
-        </div>
+        </nav>
 
-        {/* Sidebar Footer */}
-        <div className="p-3 border-t border-slate-100 space-y-2">
+        <div className="p-3 border-t border-[#F3F4F6] space-y-1">
           <button
             type="button"
             onClick={onSwitchToUserPortal}
-            title="Switch to KusinApp Web"
-            className="w-full h-10 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 flex items-center justify-center cursor-pointer"
+            title={sidebarCollapsed ? "Back to KusinApp Web" : undefined}
+            className={`w-full flex items-center ${
+              sidebarCollapsed ? "justify-center" : "gap-2 px-3"
+            } h-9 rounded-lg text-xs font-medium text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] border-0 bg-transparent cursor-pointer`}
           >
-            {sidebarCollapsed ? "←" : "← KusinApp Web"}
+            <span>←</span>
+            {!sidebarCollapsed && <span>KusinApp Web</span>}
           </button>
           <button
             type="button"
             onClick={() => setLogoutModalOpen(true)}
-            title="Sign Out"
-            className="w-full h-10 px-3 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-xs font-bold text-red-700 flex items-center justify-center cursor-pointer"
+            title={sidebarCollapsed ? "Sign Out" : undefined}
+            className={`w-full flex items-center ${
+              sidebarCollapsed ? "justify-center" : "gap-2 px-3"
+            } h-9 rounded-lg text-xs font-medium text-[#DC2626] hover:bg-red-50 border-0 bg-transparent cursor-pointer`}
           >
-            {sidebarCollapsed ? "×" : "Sign Out"}
+            <span>⎋</span>
+            {!sidebarCollapsed && <span>Sign Out</span>}
           </button>
         </div>
       </aside>
 
-      {/* Right Main Column */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header */}
-        <header className="sticky top-0 z-30 h-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-7 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen((v) => !v)}
-              aria-label="Toggle admin menu"
-              className="lg:hidden w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 grid place-items-center cursor-pointer"
-            >
-              {mobileNavOpen ? "×" : "☰"}
-            </button>
-            <img
-              src="/assets/kusinapp-logo-horizontal.png"
-              alt="KusinApp"
-              className="lg:hidden h-9 w-auto object-contain"
-            />
-            <div className="hidden sm:block">
-              <div className="text-sm font-extrabold text-slate-900">
-                {navItems.find((n) => n.id === activeSection)?.label || "Dashboard"}
+      {/* Mobile Sidebar Drawer */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-50 md:hidden bg-black/40"
+          onClick={() => setMobileNavOpen(false)}
+          role="presentation"
+        >
+          <div
+            className="w-[250px] h-full bg-white p-4 flex flex-col justify-between shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <div className="flex items-center justify-between pb-4 mb-3 border-b border-[#F3F4F6]">
+                <img
+                  src="/assets/kusinapp-logo-horizontal.png"
+                  alt="KusinApp"
+                  className="h-8 w-auto object-contain"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="w-8 h-8 rounded-lg bg-[#F3F4F6] text-[#4B5563] border-0 cursor-pointer"
+                >
+                  ×
+                </button>
               </div>
-              <div className="text-[11.5px] font-medium text-slate-500">
-                {new Date().toLocaleDateString("en-PH", {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}{" "}
-                · Realtime Firebase Sync
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-[#FAF8F4] border border-slate-200">
-              <span className="w-7 h-7 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold grid place-items-center">
-                {first[0]?.toUpperCase() || "A"}
-              </span>
-              <div className="hidden sm:block pr-1">
-                <div className="text-xs font-extrabold text-slate-900 leading-none">
-                  {user?.displayName || profile?.displayName || first}
-                </div>
-                <div className="text-[10px] font-bold text-amber-700 uppercase mt-0.5">
-                  {isSuperAdmin ? "Super Admin" : "Admin"}
-                </div>
+              <div className="space-y-1">
+                {navItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => selectSection(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 h-10 rounded-[10px] text-xs cursor-pointer border-0 ${
+                      activeSection === item.id
+                        ? "bg-[#F59E0B] text-white font-bold"
+                        : "bg-transparent text-[#4B5563] font-medium hover:bg-[#F3F4F6]"
+                    }`}
+                  >
+                    <NavIcon name={item.icon} />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
-          </div>
-        </header>
-
-        {/* Mobile Admin Drawer */}
-        {mobileNavOpen && (
-          <div className="lg:hidden bg-white border-b border-slate-200 px-4 py-3 space-y-1.5 shadow-md">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => selectSection(item.id)}
-                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-between cursor-pointer ${
-                  activeSection === item.id
-                    ? "bg-amber-500 text-white"
-                    : "text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                <span>{item.label}</span>
-                <span className="text-[10px] opacity-80">{item.badge}</span>
-              </button>
-            ))}
-            <div className="pt-2 border-t border-slate-100 flex gap-2">
+            <div className="space-y-1.5 pt-3 border-t border-[#F3F4F6]">
               <button
                 type="button"
                 onClick={onSwitchToUserPortal}
-                className="flex-1 h-10 rounded-xl bg-slate-100 text-xs font-bold text-slate-800 cursor-pointer"
+                className="w-full h-9 rounded-lg bg-[#F3F4F6] text-xs font-bold text-[#374151] border-0 cursor-pointer"
               >
                 ← KusinApp Web
               </button>
@@ -327,213 +356,280 @@ export default function AdminPortal({
                   setMobileNavOpen(false);
                   setLogoutModalOpen(true);
                 }}
-                className="flex-1 h-10 rounded-xl bg-red-50 text-xs font-bold text-red-700 cursor-pointer"
+                className="w-full h-9 rounded-lg bg-red-50 text-xs font-bold text-[#DC2626] border-0 cursor-pointer"
               >
                 Sign Out
               </button>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Active Portal View */}
-        <main className="max-w-[1160px] w-full mx-auto px-4 sm:px-7 pt-6 pb-14 flex-1">
-          {activeSection === "dashboard" && (
-            <div className="space-y-6">
-              {/* Welcome Banner */}
-              <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <div className="text-xs font-extrabold tracking-widest uppercase text-amber-700">
-                    {isSuperAdmin ? "Super Admin Overview" : "Admin Dashboard"}
-                  </div>
-                  <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
-                    Mabuhay, {first}!
-                  </h1>
-                  <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                    Live overview of KusinApp recipes, regional coverage, and content governance.
-                  </p>
+      {/* Right Workspace Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* 1:1 Figma Admin Topbar */}
+        <header className="sticky top-0 z-30 h-[64px] bg-white border-b border-[#EBEBEB] px-4 sm:px-7 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open admin navigation"
+              className="md:hidden w-9 h-9 rounded-lg bg-[#F3F4F6] text-[#374151] grid place-items-center border-0 cursor-pointer"
+            >
+              ☰
+            </button>
+
+            {/* Date & Time Pill (1:1 Figma) */}
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAF8F4] border border-[#EFECE6] text-[11.5px] font-medium text-[#4B5563]">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2.1">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+              <span>{formatPhtNow()}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            {/* Notification Bell with status dot */}
+            <button
+              type="button"
+              onClick={() => selectSection("oversight")}
+              aria-label="View activity notifications"
+              className="relative w-8 h-8 rounded-full hover:bg-[#F3F4F6] text-[#4B5563] grid place-items-center border-0 bg-transparent cursor-pointer"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              {kpis.drafts > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#DC2626]" />
+              )}
+            </button>
+
+            {/* Admin Profile Cluster (1:1 Figma) */}
+            <button
+              type="button"
+              onClick={() => selectSection("profile")}
+              className="flex items-center gap-2.5 bg-transparent border-0 p-0 cursor-pointer text-left"
+            >
+              <div className="w-8 h-8 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 grid place-items-center text-xs font-extrabold text-[#B45309] shrink-0">
+                {initials || "A"}
+              </div>
+              <div className="hidden sm:block leading-tight">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-[#111827]">{displayName}</span>
+                  <span className="px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#B45309] text-[10px] font-bold">
+                    {isSuperAdmin ? "Super Admin" : "Admin"}
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => selectSection("recipes")}
-                  className="self-start sm:self-auto h-11 px-5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-extrabold shadow-sm transition-all cursor-pointer"
-                >
-                  Manage Recipes →
-                </button>
+                <div className="text-[10.5px] text-[#9CA3AF]">
+                  {isSuperAdmin ? "Platform Oversight" : "Culinary Operations"}
+                </div>
+              </div>
+            </button>
+          </div>
+        </header>
+
+        {/* Main Workspace Canvas */}
+        <main className="max-w-[1160px] w-full mx-auto px-4 sm:px-7 py-7 flex-1">
+          {/* =============================================================== */}
+          {/* SECTION 1: ADMIN DASHBOARD (1:1 FIGMA)                          */}
+          {/* =============================================================== */}
+          {activeSection === "dashboard" && (
+            <div className="space-y-5">
+              <div>
+                <h1 className="text-2xl font-extrabold text-[#111827] tracking-tight">Dashboard</h1>
+                <p className="text-xs text-[#6B7280] mt-0.5">
+                  An at-a-glance overview of KusinApp&apos;s recipes, ingredients, coverage, and activity.
+                </p>
               </div>
 
-              {/* Synchronized KPI Cards (Same live data source as Recipe Management) */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* 4-Column KPI Row (1:1 Figma) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {[
                   {
-                    label: "Total Recipes",
-                    value: loadingRecipes ? "…" : stats.total,
-                    sub: `${stats.published} published · ${stats.drafts} drafts`,
-                    color: "text-slate-900",
-                    action: () => selectSection("recipes"),
-                    actionText: "View recipes →",
+                    label: "Total recipes",
+                    value: kpis.total,
+                    sub: `${kpis.published} published · ${kpis.drafts} drafts`,
+                    link: "View recipes →",
+                    onClick: () => selectSection("recipes"),
                   },
                   {
-                    label: "Published Live",
-                    value: loadingRecipes ? "…" : stats.published,
-                    sub: "Visible on Web & Mobile",
-                    color: "text-emerald-700",
-                    action: () => selectSection("recipes"),
-                    actionText: "Review catalog →",
+                    label: "Ingredients tracked",
+                    value: kpis.uniqueIngredients,
+                    sub: "Unique items across catalog",
+                    link: "Manage catalog →",
+                    onClick: () => selectSection("recipes"),
                   },
                   {
-                    label: "Photo Coverage",
-                    value: loadingRecipes ? "…" : `${stats.photoCoverage}%`,
-                    sub: `${stats.total - stats.missingPhotos} of ${stats.total} with cover photos`,
-                    color: "text-amber-700",
-                    action: () => selectSection("recipes"),
-                    actionText: "Edit covers →",
+                    label: "Photo coverage",
+                    value: `${kpis.photoCoveragePct}%`,
+                    sub: `${kpis.withPhoto} of ${kpis.total} recipes with photo`,
+                    link: "Review recipes →",
+                    onClick: () => selectSection("recipes"),
                   },
                   {
-                    label: isSuperAdmin ? "Oversight Logs" : "Regions Covered",
-                    value: isSuperAdmin ? logs.length : stats.regionsCount,
-                    sub: isSuperAdmin
-                      ? "Recorded recipe & price edits"
-                      : "Philippine culinary regions",
-                    color: "text-slate-900",
-                    action: () => selectSection(isSuperAdmin ? "oversight" : "recipes"),
-                    actionText: isSuperAdmin ? "Inspect logs →" : "Filter regions →",
+                    label: "Activity logs",
+                    value: kpis.logCount,
+                    sub: "Immutable audit trail entries",
+                    link: "View logs →",
+                    onClick: () => selectSection("oversight"),
                   },
                 ].map((card) => (
                   <div
                     key={card.label}
-                    className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between"
+                    className="bg-white border border-[#EBEBEB] rounded-xl p-5 flex flex-col justify-between"
                   >
-                    <div>
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        {card.label}
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-medium text-[#6B7280]">{card.label}</div>
+                        <div className="mt-2 text-[28px] font-extrabold text-[#111827] leading-none">
+                          {card.value}
+                        </div>
+                        <div className="mt-2 text-[11px] text-[#9CA3AF]">{card.sub}</div>
                       </div>
-                      <div className={`text-3xl font-extrabold mt-1.5 ${card.color}`}>
-                        {card.value}
-                      </div>
-                      <div className="text-xs text-slate-500 mt-1">{card.sub}</div>
+                      <span className="w-9 h-9 rounded-lg bg-[#FFF7E6] border border-[#FDE68A]/60 text-[#D97706] grid place-items-center shrink-0">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <rect x="4" y="4" width="16" height="16" rx="2.5" />
+                          <line x1="8" y1="9" x2="16" y2="9" />
+                          <line x1="8" y1="13" x2="13" y2="13" />
+                        </svg>
+                      </span>
                     </div>
                     <button
                       type="button"
-                      onClick={card.action}
-                      className="self-start mt-3 text-xs font-extrabold text-amber-700 hover:underline cursor-pointer"
+                      onClick={card.onClick}
+                      className="mt-4 text-left text-[11.5px] font-bold text-[#D97706] hover:text-[#B45309] bg-transparent border-0 p-0 cursor-pointer"
                     >
-                      {card.actionText}
+                      {card.link}
                     </button>
                   </div>
                 ))}
               </div>
 
-              {/* Needs Attention + Exact 100% Recipes by Region */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
-                  <h2 className="text-base font-extrabold text-slate-900">Needs Your Attention</h2>
-                  <p className="text-xs text-slate-500 mt-0.5 mb-4">
-                    Live action items calculated directly from Firebase Realtime Database.
+              {/* 2-Column Middle Grid: Needs your attention + Recipes by region (Exact 100%) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="bg-white border border-[#EBEBEB] rounded-xl p-5">
+                  <h2 className="text-sm font-extrabold text-[#111827]">Needs your attention</h2>
+                  <p className="text-[11.5px] text-[#9CA3AF] mt-0.5 mb-4">
+                    Items that may need a decision or follow-up.
                   </p>
 
-                  <div className="space-y-3">
-                    {stats.total === 0 && !loadingRecipes ? (
-                      <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
+                  <div className="divide-y divide-[#F3F4F6]">
+                    <div className="py-3 flex items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        <span
+                          className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                            kpis.drafts > 0 ? "bg-[#F59E0B]" : "bg-[#10B981]"
+                          }`}
+                        />
                         <div>
-                          <div className="text-sm font-extrabold text-amber-900">
-                            Recipe database is empty
+                          <div className="text-xs font-bold text-[#111827]">
+                            {kpis.drafts} {kpis.drafts === 1 ? "recipe" : "recipes"} awaiting publish
                           </div>
-                          <div className="text-xs text-amber-800 mt-0.5">
-                            Seed the 16 curated Filipino starter recipes with free verified photos.
+                          <div className="text-[11px] text-[#9CA3AF]">
+                            {kpis.drafts > 0
+                              ? "Saved as drafts, not yet visible to users"
+                              : "All recipes in the catalog are published"}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => selectSection("recipes")}
-                          className="h-9 px-3.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold shrink-0 cursor-pointer"
-                        >
-                          Seed Now
-                        </button>
                       </div>
-                    ) : (
-                      <>
-                        <div className="p-4 rounded-2xl bg-[#FAF8F4] border border-slate-200/80 flex items-center justify-between gap-3">
-                          <div>
-                            <div className="text-sm font-extrabold text-slate-900">
-                              {stats.drafts} {stats.drafts === 1 ? "recipe" : "recipes"} awaiting publish
-                            </div>
-                            <div className="text-xs text-slate-500 mt-0.5">
-                              {stats.drafts > 0
-                                ? "Draft recipes are hidden from Web & Mobile users until published."
-                                : "All recipes in the catalog are currently live."}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => selectSection("recipes")}
-                            className="h-9 px-3.5 rounded-xl bg-white border border-slate-200 hover:border-amber-400 text-xs font-extrabold text-slate-800 shrink-0 cursor-pointer"
-                          >
-                            Review
-                          </button>
-                        </div>
+                      <button
+                        type="button"
+                        onClick={() => selectSection("recipes")}
+                        className="text-xs font-bold text-[#D97706] hover:text-[#B45309] bg-transparent border-0 cursor-pointer shrink-0"
+                      >
+                        Review ›
+                      </button>
+                    </div>
 
-                        <div className="p-4 rounded-2xl bg-[#FAF8F4] border border-slate-200/80 flex items-center justify-between gap-3">
-                          <div>
-                            <div className="text-sm font-extrabold text-slate-900">
-                              {stats.missingPhotos}{" "}
-                              {stats.missingPhotos === 1 ? "recipe" : "recipes"} missing cover photo
-                            </div>
-                            <div className="text-xs text-slate-500 mt-0.5">
-                              {stats.missingPhotos > 0
-                                ? "Add a free image URL in Recipe Management for visual cards."
-                                : "Every recipe has a valid cover image ready."}
-                            </div>
+                    <div className="py-3 flex items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        <span
+                          className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                            kpis.missingPhoto > 0 ? "bg-[#EF4444]" : "bg-[#10B981]"
+                          }`}
+                        />
+                        <div>
+                          <div className="text-xs font-bold text-[#111827]">
+                            {kpis.missingPhoto} {kpis.missingPhoto === 1 ? "recipe" : "recipes"} missing cover photo
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => selectSection("recipes")}
-                            className="h-9 px-3.5 rounded-xl bg-white border border-slate-200 hover:border-amber-400 text-xs font-extrabold text-slate-800 shrink-0 cursor-pointer"
-                          >
-                            Inspect
-                          </button>
+                          <div className="text-[11px] text-[#9CA3AF]">
+                            {kpis.missingPhoto > 0
+                              ? "Add a Wikimedia or custom URL in Recipe Management"
+                              : "100% of catalog dishes have verified photography"}
+                          </div>
                         </div>
-                      </>
-                    )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => selectSection("recipes")}
+                        className="text-xs font-bold text-[#D97706] hover:text-[#B45309] bg-transparent border-0 cursor-pointer shrink-0"
+                      >
+                        Review ›
+                      </button>
+                    </div>
+
+                    <div className="py-3 flex items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        <span className="w-2 h-2 rounded-full mt-1.5 shrink-0 bg-[#6B7280]" />
+                        <div>
+                          <div className="text-xs font-bold text-[#111827]">
+                            {kpis.logCount} content changes logged
+                          </div>
+                          <div className="text-[11px] text-[#9CA3AF]">
+                            Read-only audit records synced to Firebase RTDB
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => selectSection("oversight")}
+                        className="text-xs font-bold text-[#D97706] hover:text-[#B45309] bg-transparent border-0 cursor-pointer shrink-0"
+                      >
+                        Review ›
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                {/* Recipes by Region (Exact 100% Sum) */}
-                <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
-                  <div className="flex items-center justify-between gap-2 mb-4">
+                {/* Recipes by Region (Exact 100% Sum — Fixes Figma 101% Bug) */}
+                <div className="bg-white border border-[#EBEBEB] rounded-xl p-5">
+                  <div className="flex items-start justify-between gap-2 mb-4">
                     <div>
-                      <h2 className="text-base font-extrabold text-slate-900">Recipes by Region</h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Share of current catalog (sums cleanly to 100%).
+                      <h2 className="text-sm font-extrabold text-[#111827]">Recipes by region</h2>
+                      <p className="text-[11.5px] text-[#9CA3AF] mt-0.5">
+                        Share of current catalog, by region of origin (exact 100%).
                       </p>
                     </div>
-                    {stats.regions.length > 0 && (
-                      <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-extrabold">
-                        100% Total
-                      </span>
-                    )}
+                    <span className="w-7 h-7 rounded-lg bg-[#F3F4F6] text-[#6B7280] grid place-items-center text-xs">
+                      ◎
+                    </span>
                   </div>
 
-                  {stats.regions.length === 0 ? (
-                    <div className="p-6 rounded-2xl bg-[#FAF8F4] border border-slate-200/80 text-center text-xs text-slate-500">
-                      Regional breakdown will populate once recipes are seeded or added.
+                  {regionBreakdown.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-[#9CA3AF]">
+                      No recipes found in Firebase yet. Seed starter recipes in Recipe Management.
                     </div>
                   ) : (
-                    <div className="space-y-3">
-                      {stats.regions.map((row) => (
-                        <div key={row.region}>
-                          <div className="flex items-center justify-between text-xs mb-1">
-                            <span className="font-bold text-slate-800">
-                              {row.region}{" "}
-                              <span className="text-slate-400 font-semibold">
-                                ({row.count} {row.count === 1 ? "recipe" : "recipes"})
+                    <div className="space-y-4">
+                      {regionBreakdown.map((item) => (
+                        <div key={item.label}>
+                          <div className="flex items-center justify-between text-xs mb-1.5">
+                            <span className="font-bold text-[#1F2937]">
+                              {item.label}{" "}
+                              <span className="font-normal text-[#9CA3AF]">
+                                ({item.count} {item.count === 1 ? "recipe" : "recipes"})
                               </span>
                             </span>
-                            <span className="font-extrabold text-slate-900">{row.pct}%</span>
+                            <span className="font-extrabold text-[#111827]">{item.pct}%</span>
                           </div>
-                          <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                          <div className="w-full h-2 rounded-full bg-[#F3F4F6] overflow-hidden">
                             <div
-                              className="h-full rounded-full bg-amber-500 transition-all duration-300"
-                              style={{ width: `${row.pct}%` }}
+                              className="h-full rounded-full bg-[#F59E0B] transition-all duration-500"
+                              style={{ width: `${Math.max(4, item.pct)}%` }}
                             />
                           </div>
                         </div>
@@ -542,11 +638,69 @@ export default function AdminPortal({
                   )}
                 </div>
               </div>
+
+              {/* Bottom Recent Activity Card (1:1 Figma) */}
+              <div className="bg-white border border-[#EBEBEB] rounded-xl p-5">
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h2 className="text-sm font-extrabold text-[#111827]">Recent activity</h2>
+                    <p className="text-[11.5px] text-[#9CA3AF] mt-0.5">
+                      Latest content changes across Recipe Management and Catalog Oversight.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => selectSection("oversight")}
+                    className="text-xs font-bold text-[#D97706] hover:text-[#B45309] bg-transparent border-0 cursor-pointer"
+                  >
+                    View all →
+                  </button>
+                </div>
+
+                {recentLogs.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-[#9CA3AF]">
+                    No content changes logged yet.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#F3F4F6] text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+                          <th className="py-2 pr-4">Description</th>
+                          <th className="py-2 text-right">Date &amp; Time</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F3F4F6] text-xs">
+                        {recentLogs.map((log) => (
+                          <tr key={log.id} className="hover:bg-[#FAFAFA]">
+                            <td className="py-3 pr-4 text-[#374151]">
+                              <span className="font-bold text-[#111827]">{log.entityTitle}</span>
+                              {log.summary ? ` — ${log.summary}` : ""}
+                            </td>
+                            <td className="py-3 text-right text-[#9CA3AF] whitespace-nowrap">
+                              {formatShortTimestamp(log.timestamp)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
-          {activeSection === "recipes" && <AdminRecipeManager user={user} profile={profile} />}
-          {activeSection === "oversight" && <SuperAdminOversight profile={profile} />}
+          {/* SECTION 2: RECIPE MANAGEMENT (US-16) */}
+          {activeSection === "recipes" && (
+            <AdminRecipeManager user={user} profile={profile} />
+          )}
+
+          {/* SECTION 3: ACTIVITY LOGS / CONTENT OVERSIGHT (US-26) */}
+          {activeSection === "oversight" && (
+            <SuperAdminOversight role={profile?.role || "admin"} />
+          )}
+
+          {/* SECTION 4: ACCOUNT & SECURITY */}
           {activeSection === "profile" && (
             <AdminProfile
               user={user}
@@ -554,7 +708,7 @@ export default function AdminPortal({
               onProfileUpdated={onProfileUpdated}
               onLogout={onLogout}
               onSwitchToUserPortal={onSwitchToUserPortal}
-              embedded={true}
+              embedded
             />
           )}
         </main>
@@ -563,9 +717,9 @@ export default function AdminPortal({
       <ConfirmationModal
         isOpen={logoutModalOpen}
         onClose={() => setLogoutModalOpen(false)}
-        onConfirm={handleConfirmLogout}
+        onConfirm={confirmSignOut}
         title="Sign Out of KusinApp"
-        message="Are you sure you want to end your administrative session? You will need to re-authenticate to access the admin portal."
+        message="Are you sure you want to end your administrative session?"
         confirmText="Sign Out"
         cancelText="Cancel"
         variant="danger"

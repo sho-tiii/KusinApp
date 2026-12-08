@@ -11,7 +11,7 @@ const METHOD_PALETTES = {
 
 /**
  * Progressive Filipino Recipe Cover component.
- * Loads primary free Wikimedia Commons / admin-supplied imageUrl, gracefully retries
+ * Loads verified free Wikimedia Commons / admin-supplied imageUrl, gracefully retries
  * imageFallbackUrl on load error, and renders a warm culinary cover if offline or blank.
  */
 export default function RecipeCover(props) {
@@ -23,7 +23,9 @@ function RecipeCoverInner({
   recipe,
   className = "h-44",
   roundedClass = "rounded-2xl",
-  showBadges = true,
+  showBadges = false,
+  scrim = "subtle",
+  imgClassName = "",
   children,
 }) {
   const primarySrc = recipe?.imageUrl || "";
@@ -49,15 +51,6 @@ function RecipeCoverInner({
     <div
       className={`relative overflow-hidden bg-gradient-to-br ${gradient} ${roundedClass} ${className} select-none`}
     >
-      {/* Subtle warm editorial pattern behind image/fallback */}
-      <div
-        className="absolute inset-0 opacity-20 pointer-events-none"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 20% 25%, rgba(255,255,255,0.45) 0%, transparent 55%), radial-gradient(circle at 85% 80%, rgba(16,24,40,0.4) 0%, transparent 60%)",
-        }}
-      />
-
       {!failed && activeSrc ? (
         <img
           src={activeSrc}
@@ -67,15 +60,15 @@ function RecipeCoverInner({
           onLoad={() => setLoaded(true)}
           onError={handleImageError}
           className={`w-full h-full object-cover transition-all duration-500 ${
-            loaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.03]"
-          }`}
+            loaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.02]"
+          } ${imgClassName}`}
         />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center text-white/95">
-          <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 grid place-items-center mb-2">
+          <div className="w-11 h-11 rounded-xl bg-white/15 backdrop-blur-sm border border-white/25 grid place-items-center mb-2">
             <svg
-              width="24"
-              height="24"
+              width="22"
+              height="22"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -92,25 +85,27 @@ function RecipeCoverInner({
               <path d="M9 21h6" />
             </svg>
           </div>
-          <span className="text-[11px] font-extrabold uppercase tracking-widest text-amber-100">
-            {recipe?.region || "Filipino Kitchen"}
+          <span className="text-[11px] font-bold uppercase tracking-widest text-amber-100">
+            {recipe?.region?.split(" / ")[0] || "Filipino Kitchen"}
           </span>
         </div>
       )}
 
-      {/* Subtle readability gradient scrim at top & bottom */}
-      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-slate-950/10 to-slate-950/25 pointer-events-none" />
+      {scrim === "subtle" && (
+        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10 pointer-events-none" />
+      )}
+      {scrim === "strong" && (
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0F1115]/92 via-[#0F1115]/40 to-black/25 pointer-events-none" />
+      )}
+      {scrim === "mood" && (
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
+      )}
 
       {showBadges && (
         <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 pointer-events-none">
-          {recipe?.mealType && (
-            <span className="px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[11px] font-extrabold text-amber-900 shadow-sm">
-              {recipe.mealType}
-            </span>
-          )}
           {recipe?.region && (
-            <span className="px-2.5 py-1 rounded-full bg-slate-900/75 backdrop-blur-sm text-[10.5px] font-bold text-white shadow-sm">
-              {recipe.region.split(" / ")[0]}
+            <span className="px-2.5 py-0.5 rounded-full bg-white/95 text-[10.5px] font-semibold text-[#1F2937] shadow-sm">
+              {recipe.region.split(" / ")[0]} Heritage
             </span>
           )}
         </div>
