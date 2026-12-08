@@ -97,18 +97,62 @@ export default function SuperAdminOversight({ profile }) {
     );
   }
 
+  const handleExportCsv = () => {
+    if (filteredLogs.length === 0) return;
+    const escapeCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const headers = [
+      "Timestamp",
+      "Entity Type",
+      "Action",
+      "Title",
+      "Responsible Admin",
+      "Admin Email",
+      "Role",
+      "Summary",
+    ];
+    const rows = filteredLogs.map((l) => [
+      formatTimestamp(l.timestamp),
+      l.entityType === "ingredient_price" ? "Ingredient Price" : "Recipe",
+      l.action,
+      l.entityTitle,
+      l.adminName,
+      l.adminEmail,
+      l.adminRole,
+      l.summary,
+    ]);
+    const csv = [headers, ...rows].map((r) => r.map(escapeCell).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kusinapp-content-oversight-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
-        <div className="text-xs font-extrabold tracking-widest uppercase text-amber-700">
-          US-26 · Super Admin Governance
+      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="text-xs font-extrabold tracking-widest uppercase text-amber-700">
+            US-26 · Super Admin Governance
+          </div>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
+            System Content Oversight
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Review every administrative recipe and ingredient-price change, responsible administrator, and field-level modification details.
+          </p>
         </div>
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
-          System Content Oversight
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Review every administrative recipe and ingredient-price change, responsible administrator, and field-level modification details.
-        </p>
+
+        <button
+          type="button"
+          disabled={filteredLogs.length === 0}
+          onClick={handleExportCsv}
+          className="self-start sm:self-auto h-10 px-4 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-sm disabled:opacity-45 cursor-pointer shrink-0 transition-all"
+        >
+          Export Oversight CSV
+        </button>
       </div>
 
       {/* Summary Stats */}

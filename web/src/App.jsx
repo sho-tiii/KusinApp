@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "./config/firebase";
 import {
@@ -6,14 +6,24 @@ import {
   logoutUser,
   skipUserOnboarding,
 } from "./services/authService";
-import Register from "./components/auth/Register";
-import Login from "./components/auth/Login";
-import ForgotPassword from "./components/auth/ForgotPassword";
+import {
+  assignRecipeToCollection,
+  createUserCollection,
+  deleteUserCollection,
+  subscribeRecipes,
+  subscribeSavedRecipes,
+  subscribeUserCollections,
+  toggleSavedRecipe,
+} from "./services/recipeService";
+import { STARTER_RECIPES } from "./data/starterRecipes";
+import AuthModal from "./components/auth/AuthModal";
 import Onboarding from "./components/onboarding/Onboarding";
 import ConfirmationModal from "./components/common/ConfirmationModal";
 import AdminLogin from "./components/admin/AdminLogin";
 import AdminPortal from "./components/admin/AdminPortal";
+import WebHome from "./components/home/WebHome";
 import RecipeCatalog from "./components/recipes/RecipeCatalog";
+import SavedRecipes from "./components/recipes/SavedRecipes";
 
 const PERSONA_LABELS = {
   solo_eater: "The Solo Eater",
@@ -42,27 +52,6 @@ const CONDITION_LABELS = {
   gerd_acid_reflux: "Acid Reflux / GERD",
 };
 
-const SLIDES = [
-  {
-    key: "welcome",
-    title: null,
-    image: "/assets/welcome-family.png",
-    caption: "Your personal digital sous-chef to make hard days easy.",
-  },
-  {
-    key: "recipes",
-    title: "Easy Recipes for you",
-    image: "/assets/onboard-cooking.png",
-    caption: "Discover delicious, budget-friendly local meals tailored to your pantry.",
-  },
-  {
-    key: "time",
-    title: "Save your time and energy",
-    image: "/assets/onboard-bowl.png",
-    caption: "Smart grocery lists and auto-tracking that do the thinking for you.",
-  },
-];
-
 const SETUP_ITEMS = [
   ["table", "Your table", "Who you're cooking for"],
   ["heart", "Your health", "Your goal, allergies, and health conditions"],
@@ -73,28 +62,79 @@ const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "—");
 
 export default function App() {
   const [portal, setPortal] = useState("user");
-  const [navSection, setNavSection] = useState("home"); // 'home' | 'catalog' | 'about'
+  const [navSection, setNavSection] = useState("home"); // 'home' | 'catalog' | 'saved' | 'about' | 'profile'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("login");
-  const [slideIdx, setSlideIdx] = useState(0);
 
   const [currentUser, setCurrentUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
-  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(() => Boolean(auth));
 
-  // Flow states: 'setupIntro' -> 'onboarding' -> 'allSet' -> 'home'
+  // Onboarding flow states: 'setupIntro' -> 'onboarding' -> 'allSet' -> 'home'
   const [flowStep, setFlowStep] = useState(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [mobileAppModalOpen, setMobileAppModalOpen] = useState(false);
 
-  // Auto-advance welcome carousel slides every 3.4s
+  // Auth Modal state (Guest Log In / Sign Up / Save-Recipe Prompt)
+  const [authModal, setAuthModal] = useState({
+    isOpen: false,
+    initialTab: "login",
+    contextMessage: "",
+  });
+  const pendingSaveRecipeRef = useRef(null);
+
+  // Shared live recipe catalog, saved bookmarks & custom collections
+  const [dbRecipes, setDbRecipes] = useState([]);
+  const [loadingRecipes, setLoadingRecipes] = useState(true);
+  const [recipesDbError, setRecipesDbError] = useState("");
+  const [catalogPreset, setCatalogPreset] = useState(null);
+  const [savedRecipesMap, setSavedRecipesMap] = useState({});
+  const [collections, setCollections] = useState([]);
+
+  // Floating feedback banner (matches KusinApp toast feedback pattern)
+  const [toastMessage, setToastMessage] = useState("");
+
+  const showToast = useCallback((msg) => {
+    setToastMessage(msg);
+  }, []);
+
   useEffect(() => {
-    if (currentUser) return undefined;
-    const t = setInterval(() => {
-      setSlideIdx((prev) => (prev + 1) % SLIDES.length);
-    }, 3400);
-    return () => clearInterval(t);
-  }, [currentUser]);
+    if (!toastMessage) return undefined;
+    const t = setTimeout(() => setToastMessage(""), 3200);
+    return () => clearTimeout(t);
+  }, [toastMessage]);
+
+  // Subscribe to published recipes once for WebHome, RecipeCatalog, and SavedRecipes
+  useEffect(() => {
+    const unsub = subscribeRecipes(
+      (list) => {
+        setDbRecipes(list);
+        setLoadingRecipes(false);
+        setRecipesDbError("");
+      },
+      {
+        includeDrafts: false,
+        onError: (err) => {
+          setRecipesDbError(err?.message || "Showing offline starter catalog.");
+          setLoadingRecipes(false);
+        },
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  const usingStarterFallback = !loadingRecipes && dbRecipes.length === 0;
+  const activeRecipes = usingStarterFallback ? STARTER_RECIPES : dbRecipes;
+
+  // Subscribe to signed-in user's saved recipes & custom collections
+  useEffect(() => {
+    if (!currentUser?.uid) return undefined;
+    const unsubSaved = subscribeSavedRecipes(currentUser.uid, setSavedRecipesMap);
+    const unsubCols = subscribeUserCollections(currentUser.uid, setCollections);
+    return () => {
+      unsubSaved?.();
+      unsubCols?.();
+    };
+  }, [currentUser?.uid]);
 
   // Sync portal state with URL query parameter (?portal=admin)
   useEffect(() => {
@@ -135,9 +175,17 @@ export default function App() {
   });
 
   useEffect(() => {
+    if (!auth) return undefined;
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user || null);
       if (user) {
+        if (pendingSaveRecipeRef.current) {
+          const recipeToSave = pendingSaveRecipeRef.current;
+          pendingSaveRecipeRef.current = null;
+          toggleSavedRecipe(user.uid, recipeToSave, false)
+            .then(() => showToast(`Saved "${recipeToSave.title}" to your Kusina!`))
+            .catch(() => {});
+        }
         setIsLoadingProfile(true);
         try {
           const p = await getUserProfile(user.uid);
@@ -161,16 +209,80 @@ export default function App() {
       } else {
         setUserProfile(null);
         setFlowStep(null);
+        setSavedRecipesMap({});
+        setCollections([]);
       }
       setIsLoadingProfile(false);
     });
     return () => unsubscribe();
-  }, []);
+  }, [showToast]);
 
   const refreshProfile = async () => {
     if (currentUser) {
       setUserProfile(await getUserProfile(currentUser.uid));
     }
+  };
+
+  const openAuthModal = (initialTab = "login", contextMessage = "") => {
+    setMobileMenuOpen(false);
+    setAuthModal({ isOpen: true, initialTab, contextMessage });
+  };
+
+  const handleToggleSave = async (recipe) => {
+    if (!recipe?.id) return;
+    if (!currentUser?.uid) {
+      pendingSaveRecipeRef.current = recipe;
+      openAuthModal(
+        "login",
+        `Sign in or create a free account to save "${recipe.title}" to your recipe collections.`
+      );
+      return;
+    }
+    const currentlySaved = Boolean(savedRecipesMap[recipe.id]);
+    try {
+      const nowSaved = await toggleSavedRecipe(currentUser.uid, recipe, currentlySaved);
+      showToast(
+        nowSaved
+          ? `Saved "${recipe.title}" to your Kusina!`
+          : `Removed "${recipe.title}" from Saved Recipes.`
+      );
+    } catch (err) {
+      showToast(err.message || "Could not update saved recipe.");
+    }
+  };
+
+  const handleAssignCollection = async (recipe, collectionId) => {
+    if (!currentUser?.uid || !recipe?.id) return;
+    try {
+      await assignRecipeToCollection(currentUser.uid, recipe, collectionId);
+      const colName =
+        collectionId === "favorites"
+          ? "All Favorites"
+          : collections.find((c) => c.id === collectionId)?.name || "Collection";
+      showToast(`Moved "${recipe.title}" to ${colName}.`);
+    } catch (err) {
+      showToast(err.message || "Could not update collection.");
+    }
+  };
+
+  const handleCreateCollection = async (name, desc) => {
+    if (!currentUser?.uid) return null;
+    const created = await createUserCollection(currentUser.uid, name, desc);
+    showToast(`Created collection "${created.name}".`);
+    return created;
+  };
+
+  const handleDeleteCollection = async (collectionId) => {
+    if (!currentUser?.uid) return;
+    await deleteUserCollection(currentUser.uid, collectionId, savedRecipesMap);
+    showToast("Collection deleted. Saved recipes moved to All Favorites.");
+  };
+
+  const handleExploreCatalog = (preset = null) => {
+    setCatalogPreset(preset ? { ...preset, _ts: Date.now() } : { _ts: Date.now() });
+    setNavSection("catalog");
+    setMobileMenuOpen(false);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleLogout = async () => {
@@ -180,7 +292,6 @@ export default function App() {
       setCurrentUser(null);
       setUserProfile(null);
       setFlowStep(null);
-      setActiveTab("login");
       setNavSection("home");
     } catch (err) {
       console.error("Error logging out:", err);
@@ -209,7 +320,7 @@ export default function App() {
       message:
         "You are about to update your household size, dietary restrictions, cooking style, comorbidities, and health goals. Would you like to proceed?",
       confirmText: "Update Setup",
-      cancelText: "Keep Current",
+      cancelText: "Cancel",
       variant: "primary",
       onConfirm: () => {
         setNavSection("home");
@@ -242,6 +353,11 @@ export default function App() {
   const isAdminOrSuper =
     userProfile?.role === "admin" || userProfile?.role === "super_admin";
   const ob = userProfile?.onboarding;
+  const savedCount = Object.keys(savedRecipesMap || {}).length;
+  const inOnboardingFlow =
+    Boolean(currentUser) &&
+    !isLoadingProfile &&
+    (flowStep === "setupIntro" || flowStep === "onboarding" || flowStep === "allSet");
 
   // =========================================================================
   // VIEW 1: ADMIN & SUPER ADMIN PORTAL (US-14, US-16, US-19, US-22, US-26, US-27)
@@ -270,19 +386,25 @@ export default function App() {
     );
   }
 
-  const activeSlide = SLIDES[slideIdx] || SLIDES[0];
-
   const navigateSection = (section) => {
     setNavSection(section);
     setMobileMenuOpen(false);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  const navLinks = [
+    ["home", "Home"],
+    ["catalog", "Recipe Catalog"],
+    ["saved", "Saved Recipes"],
+    ["about", "About Us"],
+  ];
 
   // =========================================================================
   // VIEW 2: UNIFIED KUSINAPP WEB & COMPANION RECIPE PORTAL
   // =========================================================================
   return (
     <div className="flex-1 flex flex-col min-h-screen bg-[#FAF8F4]">
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-100 shadow-[0_2px_12px_rgba(16,24,40,0.03)]">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-[0_2px_12px_rgba(16,24,40,0.03)]">
         <div className="max-w-[1240px] mx-auto px-4 sm:px-8 h-20 flex items-center justify-between gap-3">
           {/* Left: KusinApp Horizontal Logo */}
           <button
@@ -297,44 +419,42 @@ export default function App() {
             />
           </button>
 
-          {/* Center: Desktop Navigation Links */}
+          {/* Center: Desktop Navigation Links (Consistent Title Case) */}
           <nav
-            className="hidden md:flex items-center gap-9"
+            className="hidden md:flex items-center gap-8"
             aria-label="Primary Navigation"
           >
-            {[
-              ["home", "Home"],
-              ["catalog", "Recipe Catalog"],
-              ["about", "About us"],
-            ].map(([id, label]) => {
+            {navLinks.map(([id, label]) => {
               const active = navSection === id;
               return (
                 <button
                   key={id}
                   type="button"
                   onClick={() => navigateSection(id)}
-                  className={`border-0 bg-transparent p-0 text-[0.95rem] transition-colors cursor-pointer ${
+                  className={`border-0 bg-transparent p-0 text-[0.94rem] transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                     active
-                      ? "font-extrabold text-slate-900"
-                      : "font-semibold text-slate-500 hover:text-slate-900"
+                      ? "font-extrabold text-amber-700"
+                      : "font-semibold text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  {label}
+                  <span>{label}</span>
+                  {id === "saved" && currentUser && savedCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10.5px] font-extrabold">
+                      {savedCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Right: Log In / User Avatar + Get Mobile App + Mobile Menu Toggle */}
-          <div className="flex items-center gap-3 sm:gap-5">
+          {/* Right: Log In / User Pill + Unified Amber-Orange Get Mobile App Pill */}
+          <div className="flex items-center gap-3 sm:gap-4">
             {!currentUser ? (
               <button
                 type="button"
-                onClick={() => {
-                  navigateSection("home");
-                  setActiveTab("login");
-                }}
-                className="border-0 bg-transparent p-0 text-sm font-bold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                onClick={() => openAuthModal("login")}
+                className="h-10 px-4 rounded-full border border-slate-200 hover:border-amber-400 bg-white text-sm font-bold text-slate-700 hover:text-slate-900 transition-all cursor-pointer"
               >
                 Log In
               </button>
@@ -342,11 +462,15 @@ export default function App() {
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => navigateSection("home")}
-                  className="border-0 bg-transparent p-0 flex items-center gap-2 cursor-pointer"
+                  onClick={() => navigateSection("profile")}
+                  className={`border rounded-full pl-1.5 pr-3 py-1 flex items-center gap-2 transition-all cursor-pointer ${
+                    navSection === "profile"
+                      ? "bg-amber-50 border-amber-300"
+                      : "bg-slate-50 border-slate-200 hover:border-amber-300"
+                  }`}
                 >
                   <span
-                    className="grid place-items-center w-9 h-9 rounded-full bg-amber-100 text-amber-800 font-extrabold text-xs border border-amber-200"
+                    className="grid place-items-center w-8 h-8 rounded-full bg-amber-100 text-amber-800 font-extrabold text-xs border border-amber-200"
                     aria-hidden="true"
                   >
                     {initials || "K"}
@@ -358,7 +482,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={confirmLogout}
-                  className="hidden sm:inline border-0 bg-transparent p-0 text-xs font-bold text-slate-500 hover:text-red-600 transition-colors cursor-pointer ml-1"
+                  className="hidden sm:inline border-0 bg-transparent p-0 text-xs font-bold text-slate-500 hover:text-red-600 transition-colors cursor-pointer"
                 >
                   Sign Out
                 </button>
@@ -368,7 +492,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileAppModalOpen(true)}
-              className="hidden sm:inline-flex h-11 px-5 rounded-full bg-[#D92D20] hover:bg-[#B42318] text-white text-xs sm:text-sm font-extrabold items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+              className="hidden sm:inline-flex h-11 px-5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-extrabold items-center justify-center gap-2 shadow-[0_6px_16px_-4px_rgba(245,158,11,0.45)] transition-all cursor-pointer"
             >
               <svg
                 width="15"
@@ -395,7 +519,15 @@ export default function App() {
               aria-expanded={mobileMenuOpen}
               className="md:hidden w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 grid place-items-center cursor-pointer"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              >
                 {mobileMenuOpen ? (
                   <>
                     <line x1="18" y1="6" x2="6" y2="18" />
@@ -416,31 +548,45 @@ export default function App() {
         {/* Mobile Dropdown Navigation Drawer */}
         {mobileMenuOpen && (
           <div className="md:hidden border-t border-slate-100 bg-white px-4 py-3 flex flex-col gap-1.5 shadow-md">
-            {[
-              ["home", "Home"],
-              ["catalog", "Recipe Catalog"],
-              ["about", "About us"],
-            ].map(([id, label]) => (
+            {navLinks.map(([id, label]) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => navigateSection(id)}
-                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold cursor-pointer ${
+                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold cursor-pointer flex items-center justify-between ${
                   navSection === id
                     ? "bg-amber-50 text-amber-800"
                     : "text-slate-700 hover:bg-slate-50"
                 }`}
               >
-                {label}
+                <span>{label}</span>
+                {id === "saved" && currentUser && savedCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">
+                    {savedCount}
+                  </span>
+                )}
               </button>
             ))}
+            {currentUser && (
+              <button
+                type="button"
+                onClick={() => navigateSection("profile")}
+                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold cursor-pointer ${
+                  navSection === "profile"
+                    ? "bg-amber-50 text-amber-800"
+                    : "text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                My Profile
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 setMobileAppModalOpen(true);
               }}
-              className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold text-[#D92D20] hover:bg-red-50 cursor-pointer"
+              className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold text-amber-700 hover:bg-amber-50 cursor-pointer"
             >
               Get Mobile App
             </button>
@@ -451,7 +597,7 @@ export default function App() {
                   setMobileMenuOpen(false);
                   confirmLogout();
                 }}
-                className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold text-slate-500 hover:bg-slate-50 cursor-pointer"
+                className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50 cursor-pointer"
               >
                 Sign Out
               </button>
@@ -460,202 +606,44 @@ export default function App() {
         )}
       </header>
 
-      <main className="flex-1 flex justify-center items-center px-3 sm:px-6 py-6 sm:py-10">
-        {/* =============================================================== */}
-        {/* NAV SECTION: RECIPE CATALOG (US-04 Search-Focused Recipe DB)    */}
-        {/* =============================================================== */}
-        {navSection === "catalog" && (
-          <RecipeCatalog
-            currentUser={currentUser}
-            userProfile={userProfile}
-            onReturnHome={() => navigateSection("home")}
-          />
-        )}
+      {/* Quick Floating Feedback Banner */}
+      {toastMessage && (
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-[9995] max-w-sm px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 flex items-center gap-2.5 animate-scale-in"
+        >
+          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
 
-        {/* =============================================================== */}
-        {/* NAV SECTION: ABOUT US                                           */}
-        {/* =============================================================== */}
-        {navSection === "about" && (
-          <div className="w-full max-w-[820px] bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-10">
-            <div className="text-center max-w-[600px] mx-auto">
-              <img
-                src="/assets/setup-kusina.png"
-                alt="KusinApp Family Kitchen"
-                className="w-44 h-44 object-contain mx-auto mb-4"
-              />
-              <div className="text-xs font-extrabold tracking-widest uppercase text-amber-700 mb-1.5">
-                About KusinApp
+      <main className="flex-1 flex flex-col justify-start items-center px-3 sm:px-6 py-6 sm:py-9">
+        {/* Admin Return Shortcut Banner if signed in as Admin/Super Admin */}
+        {currentUser && isAdminOrSuper && (
+          <div className="w-full max-w-[1180px] mb-5 p-4 rounded-2xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">
+                {userProfile?.role === "super_admin" ? "Super Admin Session" : "Admin Session"}
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                Your Personal Digital Sous-Chef for the Filipino Kitchen
-              </h1>
-              <p className="text-sm text-slate-600 leading-relaxed mt-3">
-                KusinApp combines traditional Filipino home cooking with smart nutrition and pantry management. Whether you are cooking solo or providing for an entire household, KusinApp computes your BMI and daily BMR while filtering recipes around allergies, cooking preferences, and health conditions like hypertension, diabetes, high cholesterol, gout, and acid reflux.
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
-                <button
-                  type="button"
-                  onClick={() => navigateSection("catalog")}
-                  className="h-11 px-6 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-sm font-extrabold transition-all cursor-pointer"
-                >
-                  Explore Recipe Catalog →
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigateSection("home")}
-                  className="h-11 px-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-extrabold transition-all cursor-pointer"
-                >
-                  Return to Home
-                </button>
+              <div className="text-xs text-slate-200 mt-0.5">
+                You are previewing the KusinApp Companion Web view.
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => switchPortal("admin")}
+              className="h-9 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold cursor-pointer"
+            >
+              Open Admin Portal →
+            </button>
           </div>
         )}
 
         {/* =============================================================== */}
-        {/* NAV SECTION: HOME (AUTH + ONBOARDING + PROFILE)                 */}
+        {/* PROGRESSIVE ONBOARDING FLOW (For Newly Registered Users)        */}
         {/* =============================================================== */}
-        {navSection === "home" && !currentUser && (
-          <div className="w-full max-w-[960px] bg-white border border-slate-200/80 rounded-[28px] shadow-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 animate-kusinapp-card">
-            {/* Left Column: Welcome Carousel */}
-            <div className="lg:col-span-6 p-6 sm:p-10 bg-[#FCFBF7] border-b lg:border-b-0 lg:border-r border-slate-100 flex flex-col items-center justify-between text-center">
-              <div className="min-h-[84px] flex flex-col items-center justify-center">
-                {activeSlide.title ? (
-                  <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
-                    {activeSlide.title}
-                  </h2>
-                ) : (
-                  <div className="flex flex-col items-center">
-                    <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                      Welcome to
-                    </span>
-                    <img
-                      src="/assets/kusinapp-wordmark.png"
-                      alt="KusinApp"
-                      className="h-11 w-auto object-contain mt-1"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="relative my-4 w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
-                <div className="absolute inset-3 rounded-full bg-amber-100/70" />
-                <img
-                  key={activeSlide.key}
-                  src={activeSlide.image}
-                  alt="KusinApp Welcome"
-                  className="relative w-56 h-56 sm:w-64 sm:h-64 object-contain transition-all duration-300 animate-kusinapp-float"
-                />
-              </div>
-
-              <div>
-                <p className="text-sm text-slate-600 max-w-[300px] mx-auto leading-relaxed">
-                  {activeSlide.caption}
-                </p>
-
-                <div className="flex items-center justify-center gap-2 mt-5">
-                  {SLIDES.map((s, i) => (
-                    <button
-                      key={s.key}
-                      type="button"
-                      onClick={() => setSlideIdx(i)}
-                      aria-label={`Slide ${i + 1}`}
-                      className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                        slideIdx === i
-                          ? "w-7 bg-slate-900"
-                          : "w-2 bg-indigo-200 hover:bg-indigo-300"
-                      }`}
-                    />
-                  ))}
-                </div>
-                <div className="text-[11.5px] text-slate-400 mt-4">
-                  Cook with joy • Less prep, zero stress
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column: Login / Sign Up / Forgot Password */}
-            <div className="lg:col-span-6 p-6 sm:p-10 flex flex-col justify-center bg-white">
-              {activeTab !== "forgot" && (
-                <div
-                  className="grid grid-cols-2 gap-1.5 p-1.5 mb-7 bg-slate-100/90 rounded-2xl"
-                  role="tablist"
-                  aria-label="Account access"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === "login"}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
-                      activeTab === "login"
-                        ? "bg-white text-slate-900 shadow-sm"
-                        : "bg-transparent text-slate-500 hover:text-slate-900"
-                    }`}
-                    onClick={() => setActiveTab("login")}
-                  >
-                    LOG IN
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === "register"}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
-                      activeTab === "register"
-                        ? "bg-white text-slate-900 shadow-sm"
-                        : "bg-transparent text-slate-500 hover:text-slate-900"
-                    }`}
-                    onClick={() => setActiveTab("register")}
-                  >
-                    SIGN UP
-                  </button>
-                </div>
-              )}
-
-              {activeTab === "register" ? (
-                <Register
-                  onNavigateToLogin={() => setActiveTab("login")}
-                  onRegisterSuccess={async (user, _registeredEmail, _isGoogle, selectedGender) => {
-                    if (selectedGender) {
-                      setUserProfile((prev) => ({
-                        ...(prev || {}),
-                        gender: selectedGender,
-                      }));
-                    }
-                    try {
-                      if (user?.uid) {
-                        const p = await getUserProfile(user.uid);
-                        if (p) setUserProfile(p);
-                      }
-                    } catch {
-                      // non-blocking
-                    }
-                    setFlowStep("setupIntro");
-                  }}
-                />
-              ) : activeTab === "forgot" ? (
-                <ForgotPassword onBackToLogin={() => setActiveTab("login")} />
-              ) : (
-                <Login
-                  onNavigateToRegister={() => setActiveTab("register")}
-                  onNavigateToForgot={() => setActiveTab("forgot")}
-                />
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* LOADING PROFILE */}
-        {navSection === "home" && currentUser && isLoadingProfile && (
-          <div className="w-full max-w-[460px] bg-white border border-slate-200 rounded-3xl shadow-card p-10 text-center">
-            <div className="text-sm font-semibold text-slate-500">
-              Syncing your KusinApp kitchen profile…
-            </div>
-          </div>
-        )}
-
-        {/* STEP B: SETUP INTRO SCREEN */}
-        {navSection === "home" && currentUser && !isLoadingProfile && flowStep === "setupIntro" && (
-          <div className="w-full max-w-[460px] bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-8">
+        {navSection === "home" && inOnboardingFlow && flowStep === "setupIntro" && (
+          <div className="w-full max-w-[460px] bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-8 my-auto">
             <div className="flex justify-center mb-2">
               <img
                 src="/assets/setup-kusina.png"
@@ -725,9 +713,8 @@ export default function App() {
           </div>
         )}
 
-        {/* STEP C: 4-STEP ONBOARDING */}
-        {navSection === "home" && currentUser && !isLoadingProfile && flowStep === "onboarding" && (
-          <div className="w-full max-w-[540px] bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-8">
+        {navSection === "home" && inOnboardingFlow && flowStep === "onboarding" && (
+          <div className="w-full max-w-[540px] bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-8 my-auto">
             <Onboarding
               user={currentUser}
               initialData={{
@@ -749,9 +736,8 @@ export default function App() {
           </div>
         )}
 
-        {/* STEP D: ALL SET SCREEN */}
-        {navSection === "home" && currentUser && !isLoadingProfile && flowStep === "allSet" && (
-          <div className="w-full max-w-[460px] bg-white border border-slate-200 rounded-3xl shadow-card p-8 sm:p-10 text-center">
+        {navSection === "home" && inOnboardingFlow && flowStep === "allSet" && (
+          <div className="w-full max-w-[460px] bg-white border border-slate-200 rounded-3xl shadow-card p-8 sm:p-10 text-center my-auto">
             <div className="relative w-36 h-36 mx-auto mb-6 flex items-center justify-center">
               <span className="absolute -top-1 left-4 w-2.5 h-2.5 rounded-full bg-red-500" />
               <span className="absolute top-1 right-3 w-3 h-3 rounded-full bg-amber-500" />
@@ -780,31 +766,138 @@ export default function App() {
           </div>
         )}
 
-        {/* STEP E: HOME PROFILE SCREEN */}
-        {navSection === "home" && currentUser && !isLoadingProfile && (flowStep === "home" || !flowStep) && (
-          <div className="w-full max-w-[560px]">
-            {/* Admin Return Shortcut Banner if signed in as Admin/Super Admin */}
-            {isAdminOrSuper && (
-              <div className="mb-4 p-4 rounded-2xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">
-                    {userProfile?.role === "super_admin" ? "Super Admin Session" : "Admin Session"}
+        {/* =============================================================== */}
+        {/* NAV SECTION: HOME LANDING & DISCOVERY (Guest & Logged-In)       */}
+        {/* =============================================================== */}
+        {navSection === "home" && !inOnboardingFlow && (
+          <WebHome
+            currentUser={currentUser}
+            userProfile={userProfile}
+            recipes={activeRecipes}
+            loadingRecipes={loadingRecipes}
+            savedRecipesMap={savedRecipesMap}
+            collections={collections}
+            onExploreCatalog={handleExploreCatalog}
+            onOpenAuth={openAuthModal}
+            onToggleSave={handleToggleSave}
+            onAssignCollection={handleAssignCollection}
+            onOpenProfile={() => navigateSection("profile")}
+            onStartSetup={() => setFlowStep("setupIntro")}
+            onOpenMobileModal={() => setMobileAppModalOpen(true)}
+          />
+        )}
+
+        {/* =============================================================== */}
+        {/* NAV SECTION: RECIPE CATALOG (US-04 Search-Focused Recipe DB)    */}
+        {/* =============================================================== */}
+        {navSection === "catalog" && (
+          <RecipeCatalog
+            key={catalogPreset?._ts || "default"}
+            currentUser={currentUser}
+            userProfile={userProfile}
+            recipes={activeRecipes}
+            loadingRecipes={loadingRecipes}
+            usingStarterFallback={usingStarterFallback}
+            dbError={recipesDbError}
+            initialPreset={catalogPreset}
+            savedRecipesMap={savedRecipesMap}
+            collections={collections}
+            onToggleSave={handleToggleSave}
+            onAssignCollection={handleAssignCollection}
+            onReturnHome={() => navigateSection("home")}
+            onOpenAuth={openAuthModal}
+          />
+        )}
+
+        {/* =============================================================== */}
+        {/* NAV SECTION: SAVED RECIPES & COLLECTIONS                        */}
+        {/* =============================================================== */}
+        {navSection === "saved" && (
+          <SavedRecipes
+            currentUser={currentUser}
+            recipes={activeRecipes}
+            savedRecipesMap={savedRecipesMap}
+            collections={collections}
+            onOpenAuth={openAuthModal}
+            onExploreCatalog={() => handleExploreCatalog({})}
+            onToggleSave={handleToggleSave}
+            onAssignCollection={handleAssignCollection}
+            onCreateCollection={handleCreateCollection}
+            onDeleteCollection={handleDeleteCollection}
+          />
+        )}
+
+        {/* =============================================================== */}
+        {/* NAV SECTION: ABOUT US                                           */}
+        {/* =============================================================== */}
+        {navSection === "about" && (
+          <div className="w-full max-w-[860px] bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-10 my-auto">
+            <div className="text-center max-w-[640px] mx-auto">
+              <img
+                src="/assets/welcome-family.png"
+                alt="KusinApp Family Kitchen"
+                className="w-48 h-48 object-contain mx-auto mb-4"
+              />
+              <div className="text-xs font-extrabold tracking-widest uppercase text-amber-700 mb-1.5">
+                About KusinApp
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                Your Personal Digital Sous-Chef for the Filipino Kitchen
+              </h1>
+              <p className="text-sm text-slate-600 leading-relaxed mt-3">
+                KusinApp combines traditional Filipino home cooking with smart nutrition, budget awareness, and pantry management. Whether you are cooking solo or providing for an entire household, KusinApp computes your BMI and daily BMR while filtering authentic regional recipes around allergies, cooking preferences, and health conditions like hypertension, diabetes, high cholesterol, gout, and acid reflux.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-7 text-left">
+                {[
+                  [
+                    "Regional Filipino Recipes",
+                    "Curated dishes across Luzon, Visayas, and Mindanao with transparent calorie and budget estimates.",
+                  ],
+                  [
+                    "Health & Allergy Aware",
+                    "Tailored filtering for dietary preferences, vegetable texture, spice levels, and 5 medical conditions.",
+                  ],
+                  [
+                    "Cross-Platform Sync",
+                    "Your profile, saved recipes, and meal preferences stay synced in real time across Web and Mobile.",
+                  ],
+                ].map(([heading, body]) => (
+                  <div
+                    key={heading}
+                    className="p-4 rounded-2xl bg-[#FAF8F4] border border-slate-200/80"
+                  >
+                    <div className="text-sm font-extrabold text-slate-900">{heading}</div>
+                    <p className="text-xs text-slate-600 leading-relaxed mt-1">{body}</p>
                   </div>
-                  <div className="text-xs text-slate-200 mt-0.5">
-                    You are previewing the KusinApp Companion Web view.
-                  </div>
-                </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 mt-7">
                 <button
                   type="button"
-                  onClick={() => switchPortal("admin")}
-                  className="h-9 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold cursor-pointer"
+                  onClick={() => handleExploreCatalog({})}
+                  className="h-11 px-6 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-sm font-extrabold transition-all cursor-pointer"
                 >
-                  Open Admin Portal →
+                  Explore Recipe Catalog →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateSection("home")}
+                  className="h-11 px-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-extrabold transition-all cursor-pointer"
+                >
+                  Return to Home
                 </button>
               </div>
-            )}
+            </div>
+          </div>
+        )}
 
-            {/* Top Greeting */}
+        {/* =============================================================== */}
+        {/* NAV SECTION: ACCOUNT & PROFILE                                  */}
+        {/* =============================================================== */}
+        {navSection === "profile" && currentUser && (
+          <div className="w-full max-w-[580px] pb-8">
             <div className="flex items-center justify-between gap-3 mb-5">
               <div className="flex items-center gap-3.5">
                 <div className="w-12 h-12 rounded-full bg-amber-100 border border-amber-200 grid place-items-center text-lg font-extrabold text-amber-800 shrink-0">
@@ -815,27 +908,26 @@ export default function App() {
                     Mabuhay, {first}!
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-500">
-                    Your digital sous-chef is synced and ready to cook.
+                    Your digital sous-chef profile and preferences.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => navigateSection("catalog")}
-                className="h-10 px-4 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shrink-0 shadow-sm cursor-pointer"
+                onClick={() => navigateSection("home")}
+                className="h-10 px-4 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold shrink-0 cursor-pointer"
               >
-                Recipes →
+                ← Home
               </button>
             </div>
 
-            {/* Setup / Update Preferences Card */}
             {!isAdminOrSuper && (
               <button
                 type="button"
                 onClick={() =>
                   userProfile?.onboardingCompleted
                     ? confirmRetakeOnboarding()
-                    : setFlowStep("setupIntro")
+                    : (setNavSection("home"), setFlowStep("setupIntro"))
                 }
                 className="w-full flex items-center gap-3.5 p-4 mb-4 rounded-2xl bg-amber-50/90 hover:bg-amber-100/70 border border-amber-200 text-left transition-all cursor-pointer"
               >
@@ -855,8 +947,8 @@ export default function App() {
                 <div className="flex-1">
                   <div className="text-sm font-extrabold text-slate-900">
                     {userProfile?.onboardingCompleted
-                      ? "Update your Kusina Preferences"
-                      : "Finish setting up your kusina"}
+                      ? "Update Your Kusina Preferences"
+                      : "Finish Setting Up Your Kusina"}
                   </div>
                   <div className="text-xs text-slate-600 mt-0.5 leading-relaxed">
                     Customize household size, cooking style, dietary restrictions, comorbidities, and health goals.
@@ -866,7 +958,6 @@ export default function App() {
               </button>
             )}
 
-            {/* Profile Card */}
             <div className="bg-white border border-slate-200 rounded-3xl shadow-card p-6 sm:p-7">
               <div className="w-16 h-16 rounded-full bg-amber-100 border-2 border-amber-200 grid place-items-center text-2xl font-extrabold text-amber-800 mx-auto mb-2.5">
                 {first[0]?.toUpperCase() || "K"}
@@ -883,6 +974,12 @@ export default function App() {
                 <div className="flex justify-between py-3 gap-4">
                   <span className="text-slate-500">Email</span>
                   <span className="font-bold text-slate-900 text-right">{currentUser.email}</span>
+                </div>
+                <div className="flex justify-between py-3 gap-4">
+                  <span className="text-slate-500">Saved Recipes</span>
+                  <span className="font-bold text-amber-700 text-right">
+                    {savedCount} {savedCount === 1 ? "dish" : "dishes"}
+                  </span>
                 </div>
                 {ob && (
                   <>
@@ -975,10 +1072,6 @@ export default function App() {
                 Sign Out
               </button>
             </div>
-
-            <div className="text-center text-xs text-slate-400 mt-6">
-              Cook with joy • Less prep, zero stress
-            </div>
           </div>
         )}
       </main>
@@ -995,12 +1088,41 @@ export default function App() {
         </button>
       </footer>
 
+      {/* Auth Modal (Guest Sign In / Sign Up / Save Recipe Prompt) */}
+      <AuthModal
+        isOpen={authModal.isOpen}
+        initialTab={authModal.initialTab}
+        contextMessage={authModal.contextMessage}
+        onClose={() => setAuthModal((p) => ({ ...p, isOpen: false }))}
+        onLoginSuccess={() => {
+          showToast("Welcome back to KusinApp!");
+        }}
+        onRegisterSuccess={async (user, _registeredEmail, _isGoogle, selectedGender) => {
+          if (selectedGender) {
+            setUserProfile((prev) => ({
+              ...(prev || {}),
+              gender: selectedGender,
+            }));
+          }
+          try {
+            if (user?.uid) {
+              const p = await getUserProfile(user.uid);
+              if (p) setUserProfile(p);
+            }
+          } catch {
+            // non-blocking
+          }
+          setNavSection("home");
+          setFlowStep("setupIntro");
+        }}
+      />
+
       <ConfirmationModal
         isOpen={mobileAppModalOpen}
         onClose={() => setMobileAppModalOpen(false)}
         onConfirm={() => setMobileAppModalOpen(false)}
         title="Get the KusinApp Mobile App"
-        message="Experience KusinApp on iOS and Android via Expo Go! Run `npx expo start` inside the `/mobile` directory and scan the QR code with your iPhone Camera or Android Expo Go app. Your account, health metrics, allergies, cooking style, and recipes sync automatically in real time."
+        message="Experience KusinApp on iOS and Android via Expo Go! Run `npx expo start` inside the `/mobile` directory and scan the QR code with your iPhone Camera or Android Expo Go app. Your account, saved recipes, health metrics, allergies, and cooking style sync automatically in real time."
         confirmText="Got it"
         cancelText=""
       />

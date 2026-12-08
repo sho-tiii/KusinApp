@@ -7,6 +7,15 @@
         ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'super_admin')",
         "role": {
           ".validate": "!data.exists() ? (newData.val() === 'user' || root.child('users').child(auth.uid).child('role').val() === 'super_admin') : (newData.val() === data.val() || root.child('users').child(auth.uid).child('role').val() === 'super_admin')"
+        },
+        "savedRecipes": {
+          ".indexOn": ["savedAt", "collectionId"]
+        },
+        "collections": {
+          ".indexOn": ["createdAt"]
+        },
+        "quickMeals": {
+          ".indexOn": ["updatedAt"]
         }
       }
     },

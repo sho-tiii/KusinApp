@@ -224,7 +224,7 @@ export default function SignupScreen({ initial, onBack, onLogin, onNext }) {
               style={{ marginTop: 6 }}
             />
 
-            <Divider label={"OR\nCONTINUE\nWITH"} />
+            <Divider label="OR CONTINUE WITH" />
             <GoogleSignInButton
               title="Sign up with Google"
               onError={setError}

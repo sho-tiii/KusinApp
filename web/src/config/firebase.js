@@ -24,13 +24,23 @@ const firebaseConfig = {
     import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-9L0V6VF5FY",
 };
 
-export const app = initializeApp(firebaseConfig);
+export const isFirebaseConfigured = Boolean(
+  firebaseConfig.apiKey &&
+    firebaseConfig.apiKey !== "your_firebase_api_key_here"
+);
+
+export let app = null;
+try {
+  app = initializeApp(firebaseConfig);
+} catch {
+  app = null;
+}
 
 export let analytics = null;
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && app && isFirebaseConfigured) {
   isSupported()
     .then((supported) => {
-      if (supported && firebaseConfig.apiKey) {
+      if (supported) {
         analytics = getAnalytics(app);
       }
     })
@@ -39,6 +49,22 @@ if (typeof window !== "undefined") {
     });
 }
 
-export const auth = getAuth(app);
-export const db = getDatabase(app);
+export let auth = null;
+if (app && isFirebaseConfigured) {
+  try {
+    auth = getAuth(app);
+  } catch {
+    auth = null;
+  }
+}
+
+export let db = null;
+if (app && firebaseConfig.databaseURL) {
+  try {
+    db = getDatabase(app);
+  } catch {
+    db = null;
+  }
+}
+
 export default app;

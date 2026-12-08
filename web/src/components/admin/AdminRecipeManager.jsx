@@ -17,10 +17,14 @@ import {
   validateRecipeData,
 } from "../../services/recipeService";
 import ConfirmationModal from "../common/ConfirmationModal";
+import RecipeCover from "../recipes/RecipeCover";
+import RecipeDetailModal from "../recipes/RecipeDetailModal";
 
 const EMPTY_FORM = {
   title: "",
   description: "",
+  imageUrl: "",
+  imageCredit: "",
   region: RECIPE_REGIONS[0],
   mealType: MEAL_TYPES[1],
   prepTimeMins: 15,
@@ -41,8 +45,8 @@ const EMPTY_FORM = {
 
 /**
  * US-16: Admin Recipe / Content Management
- * Supports adding, reviewing, editing, deleting, filtering, and draft/published workflows
- * connected to the centralized Firebase recipe database with US-26 audit logging.
+ * Supports adding, reviewing, editing, deleting, filtering, cover photo URL previews,
+ * and draft/published workflows connected to the centralized Firebase recipe database.
  */
 export default function AdminRecipeManager({ user, profile }) {
   const [recipes, setRecipes] = useState([]);
@@ -55,6 +59,9 @@ export default function AdminRecipeManager({ user, profile }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [regionFilter, setRegionFilter] = useState("All");
   const [mealFilter, setMealFilter] = useState("All");
+
+  // View Recipe Preview Modal (ADMIN - VIEW RECIPE MODAL)
+  const [previewRecipe, setPreviewRecipe] = useState(null);
 
   // Add/Edit + Review Modal
   const [editorOpen, setEditorOpen] = useState(false);
@@ -144,6 +151,8 @@ export default function AdminRecipeManager({ user, profile }) {
     setForm({
       title: recipe.title || "",
       description: recipe.description || "",
+      imageUrl: recipe.imageUrl || "",
+      imageCredit: recipe.imageCredit || "",
       region: recipe.region || RECIPE_REGIONS[0],
       mealType: recipe.mealType || MEAL_TYPES[1],
       prepTimeMins: recipe.prepTimeMins ?? 15,
@@ -492,39 +501,62 @@ export default function AdminRecipeManager({ user, profile }) {
                   key={recipe.id}
                   className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-[#FAF8F4]/70 transition-colors"
                 >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${
-                          isPub
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        {isPub ? "● Published" : "○ Draft"}
-                      </span>
-                      <span className="text-xs font-bold text-slate-500">{recipe.mealType}</span>
-                      <span className="text-slate-300">·</span>
-                      <span className="text-xs font-semibold text-slate-500">{recipe.region}</span>
-                    </div>
-                    <h3 className="text-base font-extrabold text-slate-900 truncate">
-                      {recipe.title}
-                    </h3>
-                    <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
-                      {recipe.description || "No description yet (draft)"}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-3 mt-2 text-[11.5px] font-semibold text-slate-600">
-                      <span>{recipe.caloriesPerServing || 0} kcal</span>
-                      <span>₱{recipe.estimatedCostPhp || 0}</span>
-                      <span>{(recipe.ingredients || []).length} ingredients</span>
-                      <span>{(recipe.instructions || []).length} steps</span>
-                      {recipe.updatedByName && (
-                        <span className="text-slate-400">Updated by {recipe.updatedByName}</span>
-                      )}
+                  <div className="flex items-start gap-4 flex-1 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewRecipe(recipe)}
+                      aria-label={`Preview ${recipe.title}`}
+                      className="w-20 h-20 rounded-2xl overflow-hidden shrink-0 cursor-pointer border border-slate-200/80"
+                    >
+                      <RecipeCover
+                        recipe={recipe}
+                        className="w-20 h-20"
+                        roundedClass="rounded-none"
+                        showBadges={false}
+                      />
+                    </button>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${
+                            isPub
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {isPub ? "● Published" : "○ Draft"}
+                        </span>
+                        <span className="text-xs font-bold text-slate-500">{recipe.mealType}</span>
+                        <span className="text-slate-300">·</span>
+                        <span className="text-xs font-semibold text-slate-500">{recipe.region}</span>
+                      </div>
+                      <h3 className="text-base font-extrabold text-slate-900 truncate">
+                        {recipe.title}
+                      </h3>
+                      <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
+                        {recipe.description || "No description yet (draft)"}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3 mt-2 text-[11.5px] font-semibold text-slate-600">
+                        <span>{recipe.caloriesPerServing || 0} kcal</span>
+                        <span>₱{recipe.estimatedCostPhp || 0}</span>
+                        <span>{(recipe.ingredients || []).length} ingredients</span>
+                        <span>{(recipe.instructions || []).length} steps</span>
+                        {recipe.updatedByName && (
+                          <span className="text-slate-400">Updated by {recipe.updatedByName}</span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewRecipe(recipe)}
+                      className="h-9 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      View
+                    </button>
                     <button
                       type="button"
                       onClick={() => openEditModal(recipe)}
@@ -654,6 +686,47 @@ export default function AdminRecipeManager({ user, profile }) {
                         placeholder="Short overview of flavors, ingredients, and nutrition highlights..."
                         className="w-full p-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm text-slate-900 outline-none focus:border-amber-500"
                       />
+                    </div>
+
+                    {/* Cover Image URL + Live Preview (with automatic fallback cover) */}
+                    <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-12 gap-3 p-3.5 rounded-2xl bg-[#FAF8F4] border border-slate-200/80">
+                      <div className="sm:col-span-8 space-y-2.5">
+                        <div>
+                          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            Cover Photo URL (Optional)
+                          </label>
+                          <input
+                            type="url"
+                            value={form.imageUrl}
+                            onChange={(e) => setForm((p) => ({ ...p, imageUrl: e.target.value }))}
+                            placeholder="https://upload.wikimedia.org/... (leave blank for default cover)"
+                            className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-amber-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                            Photo Credit / Source (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={form.imageCredit}
+                            onChange={(e) => setForm((p) => ({ ...p, imageCredit: e.target.value }))}
+                            placeholder="e.g., Photo: Wikimedia Commons (CC BY-SA 4.0)"
+                            className="w-full h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-amber-500"
+                          />
+                        </div>
+                      </div>
+                      <div className="sm:col-span-4 flex flex-col">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                          Live Preview
+                        </span>
+                        <RecipeCover
+                          recipe={form}
+                          className="h-28 w-full flex-1"
+                          roundedClass="rounded-xl"
+                          showBadges={false}
+                        />
+                      </div>
                     </div>
 
                     <div>
@@ -952,49 +1025,52 @@ export default function AdminRecipeManager({ user, profile }) {
                     )}
                   </div>
 
-                  <div className="p-5 rounded-2xl border border-slate-200 bg-[#FAF8F4]">
-                    <div className="flex items-center gap-2 text-xs font-bold text-amber-700 mb-1">
-                      <span>{form.mealType}</span>
-                      <span>•</span>
-                      <span>{form.region}</span>
-                      <span>•</span>
-                      <span>{form.caloriesPerServing} kcal / serving</span>
-                      <span>•</span>
-                      <span>₱{form.estimatedCostPhp}</span>
-                    </div>
-                    <h3 className="text-xl font-extrabold text-slate-900">
-                      {form.title || "Untitled Recipe"}
-                    </h3>
-                    <p className="text-sm text-slate-600 mt-1">
-                      {form.description || "No description provided yet."}
-                    </p>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                      <div>
-                        <div className="text-xs font-extrabold uppercase text-slate-700 mb-1.5">
-                          Ingredients
-                        </div>
-                        <ul className="space-y-1 text-xs text-slate-700">
-                          {form.ingredients
-                            .filter((i) => i.name.trim())
-                            .map((i, idx) => (
-                              <li key={idx}>
-                                • {i.quantity} {i.unit} {i.name}
-                              </li>
-                            ))}
-                        </ul>
+                  <div className="rounded-2xl border border-slate-200 bg-[#FAF8F4] overflow-hidden">
+                    <RecipeCover recipe={form} className="h-44" roundedClass="rounded-none" />
+                    <div className="p-5">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-amber-700 mb-1">
+                        <span>{form.mealType}</span>
+                        <span>•</span>
+                        <span>{form.region}</span>
+                        <span>•</span>
+                        <span>{form.caloriesPerServing} kcal / serving</span>
+                        <span>•</span>
+                        <span>₱{form.estimatedCostPhp}</span>
                       </div>
-                      <div>
-                        <div className="text-xs font-extrabold uppercase text-slate-700 mb-1.5">
-                          Steps
+                      <h3 className="text-xl font-extrabold text-slate-900">
+                        {form.title || "Untitled Recipe"}
+                      </h3>
+                      <p className="text-sm text-slate-600 mt-1">
+                        {form.description || "No description provided yet."}
+                      </p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                        <div>
+                          <div className="text-xs font-extrabold uppercase text-slate-700 mb-1.5">
+                            Ingredients
+                          </div>
+                          <ul className="space-y-1 text-xs text-slate-700">
+                            {form.ingredients
+                              .filter((i) => i.name.trim())
+                              .map((i, idx) => (
+                                <li key={idx}>
+                                  • {i.quantity} {i.unit} {i.name}
+                                </li>
+                              ))}
+                          </ul>
                         </div>
-                        <ol className="space-y-1 text-xs text-slate-700 list-decimal pl-4">
-                          {form.instructions
-                            .filter((s) => s.trim())
-                            .map((s, idx) => (
-                              <li key={idx}>{s}</li>
-                            ))}
-                        </ol>
+                        <div>
+                          <div className="text-xs font-extrabold uppercase text-slate-700 mb-1.5">
+                            Steps
+                          </div>
+                          <ol className="space-y-1 text-xs text-slate-700 list-decimal pl-4">
+                            {form.instructions
+                              .filter((s) => s.trim())
+                              .map((s, idx) => (
+                                <li key={idx}>{s}</li>
+                              ))}
+                          </ol>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1032,6 +1108,12 @@ export default function AdminRecipeManager({ user, profile }) {
           </div>,
           document.body
         )}
+
+      <RecipeDetailModal
+        recipe={previewRecipe}
+        onClose={() => setPreviewRecipe(null)}
+        readOnly={true}
+      />
 
       <ConfirmationModal
         isOpen={confirmConfig.isOpen}

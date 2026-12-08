@@ -139,7 +139,7 @@ export default function LoginScreen({ onBack, onSignup }) {
           </FadeIn>
 
           <FadeIn delay={200}>
-            <Divider label={"OR\nCONTINUE\nWITH"} />
+            <Divider label="OR CONTINUE WITH" />
             <GoogleSignInButton title="Continue with Google" onError={setError} />
             <View style={styles.bottomRow}>
               <Text style={styles.muted}>Don't have an account? </Text>

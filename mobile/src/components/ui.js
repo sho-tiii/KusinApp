@@ -467,6 +467,44 @@ export function Icon({ name, size = 18, color = colors.ink, style }) {
     );
   }
 
+  // Bookmark / Saved Recipes
+  if (name === "bookmark" || name === "bookmark-filled") {
+    const filled = name === "bookmark-filled";
+    return (
+      <View
+        style={[
+          {
+            width: Math.round(size * 0.72),
+            height: Math.round(size * 0.92),
+            borderWidth: 1.8,
+            borderColor: color,
+            borderTopLeftRadius: 3,
+            borderTopRightRadius: 3,
+            borderBottomLeftRadius: 2,
+            borderBottomRightRadius: 2,
+            backgroundColor: filled ? color : "transparent",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            overflow: "hidden",
+          },
+          style,
+        ]}
+      >
+        <View
+          style={{
+            width: Math.round(size * 0.34),
+            height: Math.round(size * 0.34),
+            backgroundColor: filled ? "#fff" : "transparent",
+            borderTopWidth: filled ? 0 : 1.8,
+            borderLeftWidth: filled ? 0 : 1.8,
+            borderColor: color,
+            transform: [{ rotate: "45deg" }, { translateY: Math.round(size * 0.22) }],
+          }}
+        />
+      </View>
+    );
+  }
+
   return (
     <Text style={[{ fontSize: size, fontWeight: "700", color }, style]}>
       •

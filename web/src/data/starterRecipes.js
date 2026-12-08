@@ -54,6 +54,9 @@ export const COMORBIDITY_OPTIONS = [
 export const STARTER_RECIPES = [
   {
     id: "starter-chicken-tinola",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/97/Tinolang_Manok_IMG_4152.jpg/960px-Tinolang_Manok_IMG_4152.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/9/97/Tinolang_Manok_IMG_4152.jpg",
+    imageCredit: "Photo: Joy D. Ganaden / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Chicken Tinola sa Luya at Malunggay",
     description:
       "Warm ginger-infused chicken broth simmered with green papaya wedges and nutrient-rich malunggay leaves for comforting everyday nourishment.",
@@ -91,6 +94,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-ginisang-monggo",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Ginisang_munggo_with_fried_bangus.jpg/960px-Ginisang_munggo_with_fried_bangus.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/c/c4/Ginisang_munggo_with_fried_bangus.jpg",
+    imageCredit: "Photo: Pandakekok9 / Wikimedia Commons (CC0 Public Domain)",
     title: "Ginisang Monggo with Tinapa & Ampalaya",
     description:
       "Hearty Friday classic mung bean stew sautéed with garlic, ripe tomatoes, flaked smoked bangus, and young bitter melon leaves.",
@@ -127,6 +133,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-sinigang-na-bangus",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Sinigang_na_Bangus_sa_Biyabas_02.jpg/960px-Sinigang_na_Bangus_sa_Biyabas_02.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/1/14/Sinigang_na_Bangus_sa_Biyabas_02.jpg",
+    imageCredit: "Photo: FBenjr123 / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Sinigang na Bangus sa Sampalok",
     description:
       "Tender milkfish belly simmered in a tangy natural tamarind broth packed with kangkong, radish, sitaw, and okra.",
@@ -164,6 +173,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-pinakbet-ilocano",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cf/Pinakbet_ni_Lakay_Jesse.jpg/960px-Pinakbet_ni_Lakay_Jesse.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/c/cf/Pinakbet_ni_Lakay_Jesse.jpg",
+    imageCredit: "Photo: Jesse Alegre / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Pinakbet Ilocano sa Kamatis",
     description:
       "Vibrant Northern Luzon vegetable medley of kalabasa, sitaw, talong, ampalaya, and okra braised gently with heirloom tomatoes.",
@@ -201,6 +213,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-tortang-talong",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/EGGPLANT_TORTA.jpg/960px-EGGPLANT_TORTA.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1e/EGGPLANT_TORTA.jpg",
+    imageCredit: "Photo: whologwhy / Wikimedia Commons (CC BY 2.0)",
     title: "Tortang Talong (Grilled Eggplant Omelette)",
     description:
       "Smoky fire-roasted native eggplants flattened and pan-seared in seasoned beaten eggs — quick, budget-friendly, and beloved for breakfast or lunch.",
@@ -235,6 +250,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-chicken-adobo-gata",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/f/fb/Chicken_Adobo_In_Coconut_Milk_%28adobong_Manok_Sa_Gata%29.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/f/fb/Chicken_Adobo_In_Coconut_Milk_%28adobong_Manok_Sa_Gata%29.jpg",
+    imageCredit: "Photo: Foodista / Wikimedia Commons (CC BY 2.0)",
     title: "Chicken Adobo sa Gata",
     description:
       "Southern Luzon twist on classic adobo braised in garlic, bay leaves, vinegar, low-sodium soy sauce, and rich coconut milk.",
@@ -272,6 +290,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-arroz-caldo",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b5/Arroz_Caldo.jpg/960px-Arroz_Caldo.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/b/b5/Arroz_Caldo.jpg",
+    imageCredit: "Photo: Wikimedia Commons (CC BY 3.0)",
     title: "Ginger Chicken Arroz Caldo",
     description:
       "Silky, aromatic Filipino rice porridge simmered with ginger, garlic, shredded chicken, and topped with toasted garlic and calamansi.",
@@ -309,6 +330,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-inihaw-na-tilapia",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Grilled_Tilapia_-_Winneba.jpg/960px-Grilled_Tilapia_-_Winneba.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/8/8d/Grilled_Tilapia_-_Winneba.jpg",
+    imageCredit: "Photo: Noahalorwu / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Stuffed Inihaw na Tilapia with Ensalada",
     description:
       "Whole tilapia stuffed with ripe tomatoes, onions, and ginger, grilled cleanly until flaky and paired with crisp calamansi-dressed ensalada.",
@@ -344,6 +368,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-lumpiang-sariwa",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/66/Letsugas_%28lettuce%29_lumpiang_sariwa_%28Bohol%29.jpg/960px-Letsugas_%28lettuce%29_lumpiang_sariwa_%28Bohol%29.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/6/66/Letsugas_%28lettuce%29_lumpiang_sariwa_%28Bohol%29.jpg",
+    imageCredit: "Photo: whologwhy / Wikimedia Commons (CC BY 2.0)",
     title: "Lumpiang Sariwa (Fresh Vegetable Lumpia)",
     description:
       "Crisp-tender sautéed ubod, carrots, sayote, green beans, and tofu wrapped in soft crepe sheets with a light garlic-soy glaze.",
@@ -381,6 +408,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-ginisang-sayote-tofu",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/2804Home_cooking_of_ginisang_sayote%2C_repolyo%2C_patatas%2C_leeks_and_kalabasa_11.jpg/960px-2804Home_cooking_of_ginisang_sayote%2C_repolyo%2C_patatas%2C_leeks_and_kalabasa_11.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1e/2804Home_cooking_of_ginisang_sayote%2C_repolyo%2C_patatas%2C_leeks_and_kalabasa_11.jpg",
+    imageCredit: "Photo: Judgefloro / Wikimedia Commons (CC0 Public Domain)",
     title: "Ginisang Sayote with Crispy Tokwa",
     description:
       "Light, everyday sautéed chayote and golden pan-seared tofu seasoned with garlic, tomatoes, and black pepper — fast and wallet-friendly.",
@@ -416,6 +446,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-beef-nilaga",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/4923Nilagang_Baka_Bulake%C3%B1a_12.jpg/960px-4923Nilagang_Baka_Bulake%C3%B1a_12.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/6/6f/4923Nilagang_Baka_Bulake%C3%B1a_12.jpg",
+    imageCredit: "Photo: Judgefloro / Wikimedia Commons (CC0 Public Domain)",
     title: "Hearty Beef Nilaga with Pechay & Saba",
     description:
       "Comforting clear beef soup slow-simmered with whole peppercorns, sweet saba bananas, potatoes, cabbage, and fresh pechay.",
@@ -452,6 +485,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-bicol-express-light",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Bicol_Express_2%281%29.jpg/960px-Bicol_Express_2%281%29.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/c/c6/Bicol_Express_2%281%29.jpg",
+    imageCredit: "Photo: MarvinBikolano / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Light Chicken & Sitaw Bicol Express",
     description:
       "Spicy Bicolano favorite lightened with lean chicken strips and crisp string beans simmered in coconut milk and fresh chilies.",
@@ -488,6 +524,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-daing-na-bangus",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/c/c3/Daing_na_bangus_01.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/c/c3/Daing_na_bangus_01.jpg",
+    imageCredit: "Photo: Joaquin008 / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Pan-Seared Daing na Bangus with Garlic Egg",
     description:
       "Vinegar-garlic marinated milkfish pan-seared crisp with minimal oil, served with tomatoes and boiled or soft-cooked egg for an energizing Filipino breakfast.",
@@ -521,6 +560,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-laing-sa-gata",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Laing%2C_Bicolano_dish.jpg/960px-Laing%2C_Bicolano_dish.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/5/59/Laing%2C_Bicolano_dish.jpg",
+    imageCredit: "Photo: Lokalpedia / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Creamy Bicolano Laing sa Gata",
     description:
       "Dried taro leaves slowly simmered in aromatic ginger, lemongrass, and coconut milk with gentle chili heat.",
@@ -555,6 +597,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-ensaladang-talong",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Ensaladang_Pako_with_salted_egg.jpg/960px-Ensaladang_Pako_with_salted_egg.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/7/78/Ensaladang_Pako_with_salted_egg.jpg",
+    imageCredit: "Photo: Lokalpedia / Wikimedia Commons (CC BY-SA 4.0)",
     title: "Ensaladang Talong at Mangga",
     description:
       "Refreshing Visayan-style charred eggplant salad tossed with green mango, red onions, ripe tomatoes, and calamansi vinaigrette.",
@@ -588,6 +633,9 @@ export const STARTER_RECIPES = [
   },
   {
     id: "starter-oatmeal-champorado",
+    imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Champorado_with_tuyo_and_milk_%28up-close%29.jpg/960px-Champorado_with_tuyo_and_milk_%28up-close%29.jpg",
+    imageFallbackUrl: "https://upload.wikimedia.org/wikipedia/commons/9/93/Champorado_with_tuyo_and_milk_%28up-close%29.jpg",
+    imageCredit: "Photo: Jean Claudine Panel / Wikimedia Commons (CC0 Public Domain)",
     title: "Tablea Oatmeal Champorado",
     description:
       "Wholesome, fiber-rich take on classic Filipino chocolate rice porridge made with pure Batangas tablea cacao and rolled oats.",

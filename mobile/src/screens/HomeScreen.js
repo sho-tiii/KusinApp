@@ -19,13 +19,16 @@ import {
   PrimaryButton,
   ScalePress,
 } from "../components/ui";
+import RecipeCoverMobile from "../components/RecipeCoverMobile";
 import { logoutMobileUser } from "../services/authService";
 import {
   getTodayDateKey,
   saveQuickMealSlot,
   scoreRecipeForUser,
   subscribeMobileRecipes,
+  subscribeMobileSavedRecipes,
   subscribeTodayQuickMeals,
+  toggleMobileSavedRecipe,
 } from "../services/recipeService";
 import { MEAL_TYPES, STARTER_RECIPES } from "../data/starterRecipes";
 
@@ -51,9 +54,25 @@ const MEAL_SLOTS = [
   { key: "merienda", label: "Merienda" },
 ];
 
+const QUICK_CATEGORIES = [
+  { id: "all", label: "All Styles" },
+  { id: "quick", label: "Quick & Easy" },
+  { id: "budget", label: "Budget-Friendly" },
+  { id: "protein", label: "High Protein" },
+  { id: "healthy", label: "Healthy" },
+  { id: "sabaw", label: "Sabaw" },
+];
+
+function formatScaledQty(qty, multiplier) {
+  const num = Number(qty);
+  if (Number.isNaN(num) || num === 0) return String(qty ?? "");
+  const scaled = num * multiplier;
+  return Number.isInteger(scaled) ? String(scaled) : scaled.toFixed(2).replace(/\.?0+$/, "");
+}
+
 /**
  * US-04 (Mobile): Casual, personalized daily meal-planning & Filipino recipe explorer
- * with 3-tab navigation: Home (Today's Plan), Recipes (Browse & Filter), and Profile.
+ * with 4-tab navigation: Home (Today's Plan), Recipes (Browse & Filter), Saved, and Profile.
  */
 export default function HomeScreen({
   user,
@@ -66,19 +85,26 @@ export default function HomeScreen({
   const ob = profile?.onboarding;
   const dateKey = useMemo(() => getTodayDateKey(), []);
 
-  const [activeTab, setActiveTab] = useState("home"); // 'home' | 'recipes' | 'profile'
+  const [activeTab, setActiveTab] = useState("home"); // 'home' | 'recipes' | 'saved' | 'profile'
   const [dbRecipes, setDbRecipes] = useState([]);
   const [loadingRecipes, setLoadingRecipes] = useState(true);
   const [todayMeals, setTodayMeals] = useState({});
+  const [savedRecipesMap, setSavedRecipesMap] = useState({});
 
   // Recipes filter state
   const [search, setSearch] = useState("");
   const [mealFilter, setMealFilter] = useState("All");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [matchProfileOnly, setMatchProfileOnly] = useState(false);
 
-  // Modals
+  // Recipe Detail interactive states
   const [selectedRecipe, setSelectedRecipe] = useState(null);
-  const [slotPickerFor, setSlotPickerFor] = useState(null); // slotKey when picking from Home
+  const [scaleMultiplier, setScaleMultiplier] = useState(1);
+  const [checkedIngredients, setCheckedIngredients] = useState({});
+  const [completedSteps, setCompletedSteps] = useState({});
+
+  // Modals
+  const [slotPickerFor, setSlotPickerFor] = useState(null);
   const [logoutModal, setLogoutModal] = useState(false);
   const [updatePrefModal, setUpdatePrefModal] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -99,8 +125,12 @@ export default function HomeScreen({
 
   useEffect(() => {
     if (!user?.uid) return undefined;
-    const unsub = subscribeTodayQuickMeals(user.uid, dateKey, setTodayMeals);
-    return () => unsub();
+    const unsubMeals = subscribeTodayQuickMeals(user.uid, dateKey, setTodayMeals);
+    const unsubSaved = subscribeMobileSavedRecipes(user.uid, setSavedRecipesMap);
+    return () => {
+      unsubMeals?.();
+      unsubSaved?.();
+    };
   }, [user?.uid, dateKey]);
 
   const usingFallback = !loadingRecipes && dbRecipes.length === 0;
@@ -115,6 +145,10 @@ export default function HomeScreen({
       .sort((a, b) => (ob ? b._score - a._score : (a.title || "").localeCompare(b.title || "")));
   }, [allRecipes, ob]);
 
+  const savedRecipesList = useMemo(() => {
+    return rankedRecipes.filter((r) => Boolean(savedRecipesMap?.[r.id]));
+  }, [rankedRecipes, savedRecipesMap]);
+
   const filteredRecipes = useMemo(() => {
     const q = search.trim().toLowerCase();
     const userDiets = Array.isArray(ob?.dietaryRestrictions) ? ob.dietaryRestrictions : [];
@@ -124,6 +158,23 @@ export default function HomeScreen({
 
     return rankedRecipes.filter((r) => {
       if (mealFilter !== "All" && r.mealType !== mealFilter) return false;
+
+      if (categoryFilter === "quick") {
+        const total = (Number(r.prepTimeMins) || 0) + (Number(r.cookTimeMins) || 0);
+        if (total > 35) return false;
+      } else if (categoryFilter === "budget") {
+        const tags = r.dietaryTags || [];
+        if (Number(r.estimatedCostPhp) > 190 && !tags.includes("Budget Friendly")) return false;
+      } else if (categoryFilter === "protein") {
+        if (!(r.dietaryTags || []).includes("High Protein")) return false;
+      } else if (categoryFilter === "healthy") {
+        if (Number(r.caloriesPerServing) > 320 && !(r.dietaryTags || []).includes("Low Calorie")) {
+          return false;
+        }
+      } else if (categoryFilter === "sabaw") {
+        if (r.cookingMethod !== "Sabaw / Soup") return false;
+      }
+
       if (q) {
         const hay = [
           r.title,
@@ -145,7 +196,7 @@ export default function HomeScreen({
       }
       return true;
     });
-  }, [rankedRecipes, search, mealFilter, matchProfileOnly, ob]);
+  }, [rankedRecipes, search, mealFilter, categoryFilter, matchProfileOnly, ob]);
 
   const plannedCalories = useMemo(() => {
     return Object.values(todayMeals || {}).reduce(
@@ -154,6 +205,13 @@ export default function HomeScreen({
     );
   }, [todayMeals]);
 
+  const openRecipeDetail = (recipe) => {
+    setSelectedRecipe(recipe);
+    setScaleMultiplier(1);
+    setCheckedIngredients({});
+    setCompletedSteps({});
+  };
+
   const handleAssignSlot = async (slotKey, recipe) => {
     try {
       await saveQuickMealSlot(user?.uid, dateKey, slotKey, recipe);
@@ -161,6 +219,16 @@ export default function HomeScreen({
       setSelectedRecipe(null);
     } catch (e) {
       setErrorModal(e.message || "Could not save meal selection.");
+    }
+  };
+
+  const handleToggleSave = async (recipe) => {
+    if (!user?.uid || !recipe?.id) return;
+    const currentlySaved = Boolean(savedRecipesMap?.[recipe.id]);
+    try {
+      await toggleMobileSavedRecipe(user.uid, recipe, currentlySaved);
+    } catch (e) {
+      setErrorModal(e.message || "Could not update saved recipe.");
     }
   };
 
@@ -202,6 +270,56 @@ export default function HomeScreen({
       } Veg · ${ob.spiceLevel || "Mild"}`
     : "—";
 
+  const renderRecipeCard = (r) => {
+    const saved = Boolean(savedRecipesMap?.[r.id]);
+    const totalTime = (Number(r.prepTimeMins) || 0) + (Number(r.cookTimeMins) || 0);
+    return (
+      <TouchableOpacity
+        key={r.id || r.title}
+        activeOpacity={0.88}
+        onPress={() => openRecipeDetail(r)}
+        style={styles.recipeCard}
+      >
+        <RecipeCoverMobile recipe={r} height={152} borderRadius={0}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => handleToggleSave(r)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={[styles.bookmarkBtn, saved && styles.bookmarkBtnActive]}
+          >
+            <Icon
+              name={saved ? "bookmark-filled" : "bookmark"}
+              size={15}
+              color={saved ? "#fff" : colors.ink}
+            />
+          </TouchableOpacity>
+
+          {ob && r._score >= 60 ? (
+            <View style={styles.matchPill}>
+              <Text style={styles.matchPillText}>{r._score}% Match</Text>
+            </View>
+          ) : null}
+        </RecipeCoverMobile>
+
+        <View style={styles.recipeCardBody}>
+          <Text style={styles.recipeTitle} numberOfLines={2}>
+            {r.title}
+          </Text>
+          <Text style={styles.recipeDesc} numberOfLines={2}>
+            {r.description}
+          </Text>
+          <View style={styles.recipeFooterRow}>
+            <Text style={styles.recipeStat}>{r.caloriesPerServing} kcal</Text>
+            <Text style={styles.recipeStat}>{totalTime} min</Text>
+            <Text style={[styles.recipeStat, { color: colors.green }]}>
+              ₱{r.estimatedCostPhp}
+            </Text>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={{ flex: 1 }}>
@@ -209,7 +327,7 @@ export default function HomeScreen({
         {activeTab === "home" && (
           <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
             <FadeIn style={styles.header}>
-              <Image source={LOGO_ICON} style={{ width: 48, height: 48 }} resizeMode="contain" />
+              <Image source={LOGO_ICON} style={{ width: 46, height: 46 }} resizeMode="contain" />
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.hello}>Mabuhay, {first}!</Text>
                 <Text style={styles.sub}>What are we cooking in your kusina today?</Text>
@@ -293,6 +411,28 @@ export default function HomeScreen({
               </View>
             </View>
 
+            {/* Quick Category Shortcut Pills */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginBottom: 18 }}
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {QUICK_CATEGORIES.filter((c) => c.id !== "all").map((cat) => (
+                <TouchableOpacity
+                  key={cat.id}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    setCategoryFilter(cat.id);
+                    setActiveTab("recipes");
+                  }}
+                  style={styles.quickCatChip}
+                >
+                  <Text style={styles.quickCatText}>{cat.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
             {/* Personalized Picks Section */}
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionHeading}>Tailored for Your Kusina</Text>
@@ -301,32 +441,7 @@ export default function HomeScreen({
               </TouchableOpacity>
             </View>
 
-            {rankedRecipes.slice(0, 5).map((r) => (
-              <TouchableOpacity
-                key={r.id || r.title}
-                activeOpacity={0.85}
-                onPress={() => setSelectedRecipe(r)}
-                style={styles.recipeCard}
-              >
-                <View style={styles.recipeTopRow}>
-                  <Text style={styles.recipeMealPill}>{r.mealType}</Text>
-                  <Text style={styles.recipeMetaText}>{r.region}</Text>
-                </View>
-                <Text style={styles.recipeTitle}>{r.title}</Text>
-                <Text style={styles.recipeDesc} numberOfLines={2}>
-                  {r.description}
-                </Text>
-                <View style={styles.recipeFooterRow}>
-                  <Text style={styles.recipeStat}>{r.caloriesPerServing} kcal</Text>
-                  <Text style={styles.recipeStat}>
-                    {(Number(r.prepTimeMins) || 0) + (Number(r.cookTimeMins) || 0)} min
-                  </Text>
-                  <Text style={[styles.recipeStat, { color: colors.green }]}>
-                    ₱{r.estimatedCostPhp}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            ))}
+            {rankedRecipes.slice(0, 5).map(renderRecipeCard)}
           </ScrollView>
         )}
 
@@ -335,7 +450,7 @@ export default function HomeScreen({
           <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
             <Text style={styles.pageHeading}>Filipino Recipes</Text>
             <Text style={styles.pageSub}>
-              Search homestyle ulam by dish, ingredient, or dietary match.
+              Search homestyle dishes by ingredient, budget, or dietary match.
             </Text>
 
             <TextInput
@@ -346,10 +461,11 @@ export default function HomeScreen({
               style={styles.searchInput}
             />
 
+            {/* Meal Type Chips */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              style={{ marginBottom: 12 }}
+              style={{ marginBottom: 8 }}
               contentContainerStyle={{ gap: 8 }}
             >
               {["All", ...MEAL_TYPES].map((mt) => {
@@ -381,10 +497,41 @@ export default function HomeScreen({
               ) : null}
             </ScrollView>
 
+            {/* Quick Category Chips (Fixes Figma BugetFriendly typo -> Budget-Friendly) */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginBottom: 14 }}
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {QUICK_CATEGORIES.map((cat) => {
+                const active = categoryFilter === cat.id;
+                return (
+                  <TouchableOpacity
+                    key={cat.id}
+                    onPress={() => setCategoryFilter(cat.id)}
+                    style={[
+                      styles.subFilterChip,
+                      active && styles.subFilterChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.subFilterChipText,
+                        active && { color: colors.primaryDark, fontWeight: "800" },
+                      ]}
+                    >
+                      {cat.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
             {usingFallback && (
               <View style={styles.fallbackBanner}>
                 <Text style={styles.fallbackText}>
-                  Showing 16 starter Filipino recipes while live Firebase catalog is unseeded.
+                  Showing 16 curated Filipino starter recipes with live Firebase sync ready.
                 </Text>
               </View>
             )}
@@ -392,40 +539,56 @@ export default function HomeScreen({
             {filteredRecipes.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyTitle}>No recipes matched</Text>
-                <Text style={styles.emptySub}>Try another keyword or clear your meal filter.</Text>
+                <Text style={styles.emptySub}>
+                  Try another keyword or reset your meal and style filters.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    setSearch("");
+                    setMealFilter("All");
+                    setCategoryFilter("all");
+                    setMatchProfileOnly(false);
+                  }}
+                  style={styles.resetPillBtn}
+                >
+                  <Text style={styles.resetPillText}>Reset Filters</Text>
+                </TouchableOpacity>
               </View>
             ) : (
-              filteredRecipes.map((r) => (
-                <TouchableOpacity
-                  key={r.id || r.title}
-                  activeOpacity={0.85}
-                  onPress={() => setSelectedRecipe(r)}
-                  style={styles.recipeCard}
-                >
-                  <View style={styles.recipeTopRow}>
-                    <Text style={styles.recipeMealPill}>{r.mealType}</Text>
-                    <Text style={styles.recipeMetaText}>{r.region}</Text>
-                  </View>
-                  <Text style={styles.recipeTitle}>{r.title}</Text>
-                  <Text style={styles.recipeDesc} numberOfLines={2}>
-                    {r.description}
-                  </Text>
-                  <View style={styles.recipeFooterRow}>
-                    <Text style={styles.recipeStat}>{r.caloriesPerServing} kcal</Text>
-                    <Text style={styles.recipeStat}>
-                      {(Number(r.prepTimeMins) || 0) + (Number(r.cookTimeMins) || 0)} min
-                    </Text>
-                    <Text style={[styles.recipeStat, { color: colors.green }]}>
-                      ₱{r.estimatedCostPhp}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              ))
+              filteredRecipes.map(renderRecipeCard)
             )}
           </ScrollView>
         )}
 
-        {/* ================= TAB 3: PROFILE ================= */}
+        {/* ================= TAB 3: SAVED RECIPES (WEB + MOBILE SYNC) ================= */}
+        {activeTab === "saved" && (
+          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+            <Text style={styles.pageHeading}>Saved Recipes</Text>
+            <Text style={styles.pageSub}>
+              {savedRecipesList.length} bookmarked{" "}
+              {savedRecipesList.length === 1 ? "dish" : "dishes"} synced across Mobile and Web.
+            </Text>
+
+            {savedRecipesList.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>No saved recipes yet</Text>
+                <Text style={styles.emptySub}>
+                  Tap the bookmark icon on any dish to save it to your personal KusinApp cookbook.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setActiveTab("recipes")}
+                  style={styles.resetPillBtn}
+                >
+                  <Text style={styles.resetPillText}>Explore Recipes →</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              savedRecipesList.map(renderRecipeCard)
+            )}
+          </ScrollView>
+        )}
+
+        {/* ================= TAB 4: PROFILE ================= */}
         {activeTab === "profile" && (
           <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
             <ScalePress onPress={handlePressPreferences} style={styles.setupCard}>
@@ -435,8 +598,8 @@ export default function HomeScreen({
               <View style={{ flex: 1 }}>
                 <Text style={styles.setupTitle}>
                   {profile?.onboardingCompleted
-                    ? "Update your Kusina Preferences"
-                    : "Finish setting up your kusina"}
+                    ? "Update Your Kusina Preferences"
+                    : "Finish Setting Up Your Kusina"}
                 </Text>
                 <Text style={styles.setupDesc}>
                   Customize household, cooking style, dietary restrictions, and health goals.
@@ -452,6 +615,12 @@ export default function HomeScreen({
               <Text style={styles.cardTitle}>KusinApp Profile</Text>
               <Row label="Display Name" value={user?.displayName || profile?.displayName} />
               <Row label="Email" value={user?.email} />
+              <Row
+                label="Saved Recipes"
+                value={`${savedRecipesList.length} ${
+                  savedRecipesList.length === 1 ? "dish" : "dishes"
+                }`}
+              />
               {ob ? (
                 <>
                   <Row
@@ -481,11 +650,16 @@ export default function HomeScreen({
         )}
       </View>
 
-      {/* ================= BOTTOM TAB BAR ================= */}
+      {/* ================= 4-TAB BOTTOM NAVIGATION BAR ================= */}
       <View style={styles.tabBar}>
         {[
           { id: "home", label: "Home", icon: "table" },
           { id: "recipes", label: "Recipes", icon: "taste" },
+          {
+            id: "saved",
+            label: savedRecipesList.length > 0 ? `Saved (${savedRecipesList.length})` : "Saved",
+            icon: activeTab === "saved" ? "bookmark-filled" : "bookmark",
+          },
           { id: "profile", label: "Profile", icon: "user" },
         ].map((tab) => {
           const active = activeTab === tab.id;
@@ -498,7 +672,7 @@ export default function HomeScreen({
             >
               <Icon
                 name={tab.icon}
-                size={20}
+                size={19}
                 color={active ? colors.primaryDark : colors.inkSubtle}
               />
               <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{tab.label}</Text>
@@ -545,7 +719,7 @@ export default function HomeScreen({
         </View>
       </Modal>
 
-      {/* ================= RECIPE DETAIL MODAL ================= */}
+      {/* ================= UPGRADED RECIPE DETAIL MODAL ================= */}
       <Modal
         transparent
         visible={Boolean(selectedRecipe)}
@@ -553,88 +727,164 @@ export default function HomeScreen({
         onRequestClose={() => setSelectedRecipe(null)}
       >
         <View style={styles.sheetBackdrop}>
-          <View style={[styles.sheetCard, { maxHeight: "88%" }]}>
+          <View style={[styles.sheetCard, { maxHeight: "90%", padding: 0, overflow: "hidden" }]}>
             {selectedRecipe ? (
               <ScrollView showsVerticalScrollIndicator={false}>
-                <View style={styles.sheetHeader}>
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.recipeMealPill}>
-                      {selectedRecipe.mealType} · {selectedRecipe.region}
-                    </Text>
-                    <Text style={[styles.sheetTitle, { marginTop: 4 }]}>
-                      {selectedRecipe.title}
-                    </Text>
-                  </View>
+                <RecipeCoverMobile recipe={selectedRecipe} height={200} borderRadius={0}>
                   <TouchableOpacity
                     onPress={() => setSelectedRecipe(null)}
-                    style={styles.closeBtn}
+                    style={styles.detailCloseFloat}
                   >
-                    <Icon name="close" size={18} color={colors.inkMuted} />
+                    <Icon name="close" size={18} color={colors.ink} />
                   </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => handleToggleSave(selectedRecipe)}
+                    style={[
+                      styles.detailSaveFloat,
+                      savedRecipesMap?.[selectedRecipe.id] && styles.bookmarkBtnActive,
+                    ]}
+                  >
+                    <Icon
+                      name={savedRecipesMap?.[selectedRecipe.id] ? "bookmark-filled" : "bookmark"}
+                      size={15}
+                      color={savedRecipesMap?.[selectedRecipe.id] ? "#fff" : colors.ink}
+                    />
+                  </TouchableOpacity>
+                </RecipeCoverMobile>
+
+                <View style={{ padding: 20, paddingBottom: 28 }}>
+                  <Text style={styles.sheetTitle}>{selectedRecipe.title}</Text>
+                  {selectedRecipe.imageCredit ? (
+                    <Text style={styles.creditText}>{selectedRecipe.imageCredit}</Text>
+                  ) : null}
+                  <Text style={styles.detailDesc}>{selectedRecipe.description}</Text>
+
+                  <View style={styles.detailStats}>
+                    <View style={styles.detailStatBox}>
+                      <Text style={styles.detailStatLbl}>CALORIES</Text>
+                      <Text style={styles.detailStatVal}>
+                        {selectedRecipe.caloriesPerServing} kcal
+                      </Text>
+                    </View>
+                    <View style={styles.detailStatBox}>
+                      <Text style={styles.detailStatLbl}>EST. BUDGET</Text>
+                      <Text style={[styles.detailStatVal, { color: colors.green }]}>
+                        ₱{Math.round((selectedRecipe.estimatedCostPhp || 0) * scaleMultiplier)}
+                      </Text>
+                    </View>
+                    <View style={styles.detailStatBox}>
+                      <Text style={styles.detailStatLbl}>TIME</Text>
+                      <Text style={styles.detailStatVal}>
+                        {(Number(selectedRecipe.prepTimeMins) || 0) +
+                          (Number(selectedRecipe.cookTimeMins) || 0)}
+                        m
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.detailSubhead}>Add to Today&apos;s Meal Plan</Text>
+                  <View style={styles.slotQuickRow}>
+                    {MEAL_SLOTS.map((slot) => (
+                      <TouchableOpacity
+                        key={slot.key}
+                        onPress={() => handleAssignSlot(slot.key, selectedRecipe)}
+                        style={styles.slotQuickBtn}
+                      >
+                        <Text style={styles.slotQuickText}>+ {slot.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  {/* Serving Scaler + Interactive Ingredient Checklist */}
+                  <View style={styles.ingHeaderRow}>
+                    <Text style={styles.detailSubhead}>
+                      Ingredients ({(selectedRecipe.ingredients || []).length})
+                    </Text>
+                    <View style={{ flexDirection: "row", gap: 6 }}>
+                      {[1, 2, 3].map((mult) => {
+                        const active = scaleMultiplier === mult;
+                        return (
+                          <TouchableOpacity
+                            key={mult}
+                            onPress={() => setScaleMultiplier(mult)}
+                            style={[styles.scalePill, active && styles.scalePillActive]}
+                          >
+                            <Text style={[styles.scalePillText, active && { color: "#fff" }]}>
+                              {mult}x
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  {(selectedRecipe.ingredients || []).map((ing, i) => {
+                    const checked = Boolean(checkedIngredients[i]);
+                    return (
+                      <TouchableOpacity
+                        key={i}
+                        activeOpacity={0.75}
+                        onPress={() =>
+                          setCheckedIngredients((prev) => ({ ...prev, [i]: !prev[i] }))
+                        }
+                        style={styles.ingRow}
+                      >
+                        <View style={styles.ingLeft}>
+                          <View style={[styles.checkSquare, checked && styles.checkSquareDone]}>
+                            {checked ? <Text style={styles.checkMark}>✓</Text> : null}
+                          </View>
+                          <Text
+                            style={[
+                              styles.ingName,
+                              checked && { textDecorationLine: "line-through", color: colors.inkSubtle },
+                            ]}
+                          >
+                            {ing.name}
+                          </Text>
+                        </View>
+                        <Text style={styles.ingQty}>
+                          {formatScaledQty(ing.quantity, scaleMultiplier)} {ing.unit}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+
+                  <Text style={[styles.detailSubhead, { marginTop: 16 }]}>
+                    Cooking Instructions (Tap to check off)
+                  </Text>
+                  {(selectedRecipe.instructions || []).map((st, i) => {
+                    const done = Boolean(completedSteps[i]);
+                    return (
+                      <TouchableOpacity
+                        key={i}
+                        activeOpacity={0.8}
+                        onPress={() => setCompletedSteps((prev) => ({ ...prev, [i]: !prev[i] }))}
+                        style={[styles.stepRow, done && styles.stepRowDone]}
+                      >
+                        <Text style={[styles.stepBadge, done && { backgroundColor: colors.green }]}>
+                          {done ? "✓" : i + 1}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.stepBody,
+                            done && { textDecorationLine: "line-through", color: colors.inkSubtle },
+                          ]}
+                        >
+                          {st}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+
+                  <PrimaryButton
+                    title="Close Recipe"
+                    icon={null}
+                    onPress={() => setSelectedRecipe(null)}
+                    style={{ marginTop: 18 }}
+                  />
                 </View>
-
-                <Text style={styles.detailDesc}>{selectedRecipe.description}</Text>
-
-                <View style={styles.detailStats}>
-                  <View style={styles.detailStatBox}>
-                    <Text style={styles.detailStatLbl}>CALORIES</Text>
-                    <Text style={styles.detailStatVal}>
-                      {selectedRecipe.caloriesPerServing} kcal
-                    </Text>
-                  </View>
-                  <View style={styles.detailStatBox}>
-                    <Text style={styles.detailStatLbl}>EST. COST</Text>
-                    <Text style={[styles.detailStatVal, { color: colors.green }]}>
-                      ₱{selectedRecipe.estimatedCostPhp}
-                    </Text>
-                  </View>
-                  <View style={styles.detailStatBox}>
-                    <Text style={styles.detailStatLbl}>TIME</Text>
-                    <Text style={styles.detailStatVal}>
-                      {(Number(selectedRecipe.prepTimeMins) || 0) +
-                        (Number(selectedRecipe.cookTimeMins) || 0)}
-                      m
-                    </Text>
-                  </View>
-                </View>
-
-                <Text style={styles.detailSubhead}>Add to Today&apos;s Meal Plan</Text>
-                <View style={styles.slotQuickRow}>
-                  {MEAL_SLOTS.map((slot) => (
-                    <TouchableOpacity
-                      key={slot.key}
-                      onPress={() => handleAssignSlot(slot.key, selectedRecipe)}
-                      style={styles.slotQuickBtn}
-                    >
-                      <Text style={styles.slotQuickText}>+ {slot.label}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                <Text style={styles.detailSubhead}>Ingredients</Text>
-                {(selectedRecipe.ingredients || []).map((ing, i) => (
-                  <View key={i} style={styles.ingRow}>
-                    <Text style={styles.ingName}>• {ing.name}</Text>
-                    <Text style={styles.ingQty}>
-                      {ing.quantity} {ing.unit}
-                    </Text>
-                  </View>
-                ))}
-
-                <Text style={[styles.detailSubhead, { marginTop: 14 }]}>Instructions</Text>
-                {(selectedRecipe.instructions || []).map((st, i) => (
-                  <View key={i} style={styles.stepRow}>
-                    <Text style={styles.stepBadge}>{i + 1}</Text>
-                    <Text style={styles.stepBody}>{st}</Text>
-                  </View>
-                ))}
-
-                <PrimaryButton
-                  title="Close Recipe"
-                  icon={null}
-                  onPress={() => setSelectedRecipe(null)}
-                  style={{ marginTop: 18 }}
-                />
               </ScrollView>
             ) : null}
           </View>
@@ -727,7 +977,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: 16,
-    marginBottom: 18,
+    marginBottom: 14,
     ...shadow.card,
   },
   summaryRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
@@ -764,6 +1014,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  quickCatChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: "#FFFBEB",
+    borderWidth: 1,
+    borderColor: colors.primaryGlow,
+  },
+  quickCatText: { fontSize: 12, fontWeight: "800", color: "#92400E" },
   sectionHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -783,7 +1042,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     fontSize: 14,
     color: colors.ink,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   filterChip: {
     paddingHorizontal: 14,
@@ -795,6 +1054,19 @@ const styles = StyleSheet.create({
   },
   filterChipActive: { backgroundColor: colors.ink, borderColor: colors.ink },
   filterChipText: { fontSize: 12.5, fontWeight: "700", color: colors.inkMuted },
+  subFilterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: "#fff",
+  },
+  subFilterChipActive: {
+    backgroundColor: "#FFFBEB",
+    borderColor: colors.primary,
+  },
+  subFilterChipText: { fontSize: 11.5, fontWeight: "700", color: colors.inkMuted },
   fallbackBanner: {
     backgroundColor: colors.primarySoft,
     borderRadius: 12,
@@ -804,15 +1076,38 @@ const styles = StyleSheet.create({
   fallbackText: { fontSize: 12, fontWeight: "600", color: "#92400E" },
   recipeCard: {
     backgroundColor: "#fff",
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 15,
-    marginBottom: 12,
+    overflow: "hidden",
+    marginBottom: 14,
+    ...shadow.card,
   },
-  recipeTopRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 4 },
-  recipeMealPill: { fontSize: 11, fontWeight: "800", color: colors.primaryDark },
-  recipeMetaText: { fontSize: 11, fontWeight: "600", color: colors.inkSubtle },
+  recipeCardBody: { padding: 14 },
+  bookmarkBtn: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(255, 255, 255, 0.92)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bookmarkBtnActive: {
+    backgroundColor: colors.primary,
+  },
+  matchPill: {
+    position: "absolute",
+    bottom: 10,
+    left: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(5, 150, 105, 0.92)",
+  },
+  matchPillText: { color: "#fff", fontSize: 10.5, fontWeight: "800" },
   recipeTitle: { fontSize: 16, fontWeight: "800", color: colors.ink },
   recipeDesc: { fontSize: 12.5, color: colors.inkMuted, marginTop: 4, lineHeight: 18 },
   recipeFooterRow: {
@@ -826,14 +1121,22 @@ const styles = StyleSheet.create({
   recipeStat: { fontSize: 12, fontWeight: "700", color: colors.ink },
   emptyCard: {
     backgroundColor: "#fff",
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 28,
     alignItems: "center",
     borderWidth: 1,
     borderColor: colors.border,
   },
   emptyTitle: { fontSize: 16, fontWeight: "800", color: colors.ink },
-  emptySub: { fontSize: 12.5, color: colors.inkMuted, marginTop: 4 },
+  emptySub: { fontSize: 12.5, color: colors.inkMuted, marginTop: 4, textAlign: "center", lineHeight: 18 },
+  resetPillBtn: {
+    marginTop: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: colors.primary,
+  },
+  resetPillText: { color: "#fff", fontSize: 12.5, fontWeight: "800" },
   card: {
     backgroundColor: "#fff",
     borderRadius: 24,
@@ -885,11 +1188,11 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   tabBtn: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3 },
-  tabLabel: { fontSize: 11, fontWeight: "700", color: colors.inkSubtle },
+  tabLabel: { fontSize: 10.5, fontWeight: "700", color: colors.inkSubtle },
   tabLabelActive: { color: colors.primaryDark },
   sheetBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(16, 24, 40, 0.5)",
+    backgroundColor: "rgba(16, 24, 40, 0.52)",
     justifyContent: "flex-end",
   },
   sheetCard: {
@@ -900,12 +1203,35 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
   },
   sheetHeader: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 12 },
-  sheetTitle: { fontSize: 19, fontWeight: "800", color: colors.ink },
+  sheetTitle: { fontSize: 20, fontWeight: "800", color: colors.ink },
+  creditText: { fontSize: 11, color: colors.inkSubtle, marginTop: 3 },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
     backgroundColor: "#F8FAFC",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  detailCloseFloat: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  detailSaveFloat: {
+    position: "absolute",
+    top: 12,
+    right: 54,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -919,7 +1245,7 @@ const styles = StyleSheet.create({
   pickTitle: { fontSize: 14.5, fontWeight: "700", color: colors.ink },
   pickSub: { fontSize: 12, color: colors.inkMuted, marginTop: 2 },
   pickAdd: { fontSize: 13, fontWeight: "800", color: colors.primaryDark, marginLeft: 10 },
-  detailDesc: { fontSize: 13.5, color: colors.inkMuted, lineHeight: 20, marginBottom: 14 },
+  detailDesc: { fontSize: 13.5, color: colors.inkMuted, lineHeight: 20, marginTop: 8, marginBottom: 14 },
   detailStats: { flexDirection: "row", gap: 8, marginBottom: 16 },
   detailStatBox: {
     flex: 1,
@@ -943,16 +1269,63 @@ const styles = StyleSheet.create({
     borderColor: colors.primaryGlow,
   },
   slotQuickText: { fontSize: 12, fontWeight: "800", color: colors.primaryDark },
+  ingHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  scalePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  scalePillActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  scalePillText: { fontSize: 11.5, fontWeight: "800", color: colors.inkMuted },
   ingRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingVertical: 6,
+    alignItems: "center",
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: "#F1F5F9",
   },
-  ingName: { fontSize: 13, color: colors.ink, flex: 1, paddingRight: 8 },
+  ingLeft: { flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 8 },
+  checkSquare: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 9,
+  },
+  checkSquareDone: {
+    backgroundColor: colors.green,
+    borderColor: colors.green,
+  },
+  checkMark: { color: "#fff", fontSize: 10.5, fontWeight: "800" },
+  ingName: { fontSize: 13, color: colors.ink, flex: 1 },
   ingQty: { fontSize: 12.5, fontWeight: "700", color: colors.primaryDark },
-  stepRow: { flexDirection: "row", alignItems: "flex-start", marginBottom: 10 },
+  stepRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: "#FAF8F4",
+    marginBottom: 8,
+  },
+  stepRowDone: {
+    backgroundColor: "#ECFDF5",
+  },
   stepBadge: {
     width: 22,
     height: 22,

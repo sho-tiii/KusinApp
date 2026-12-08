@@ -2,23 +2,52 @@ import { ref, get, set, update, remove, push, onValue, serverTimestamp } from "f
 import { db } from "../config/firebase";
 import { STARTER_RECIPES } from "../data/starterRecipes";
 
+const STARTER_PHOTO_MAP = Object.fromEntries(
+  STARTER_RECIPES.map((r) => [
+    r.id,
+    {
+      imageUrl: r.imageUrl || "",
+      imageFallbackUrl: r.imageFallbackUrl || "",
+      imageCredit: r.imageCredit || "",
+    },
+  ])
+);
+
+export function sanitizeImageUrl(url) {
+  const trimmed = String(url || "").trim();
+  if (!trimmed) return "";
+  if (/^(https?:\/\/|\/)/i.test(trimmed)) return trimmed;
+  return "";
+}
+
 /**
  * Normalizes a Firebase recipes snapshot object into an array sorted by updatedAt desc.
+ * Enriches previously seeded starter recipes with verified free cover images if not yet stored.
  */
 function normalizeRecipesSnapshot(val, { includeDrafts = false } = {}) {
   if (!val || typeof val !== "object") return [];
   return Object.entries(val)
-    .map(([id, item]) => ({
-      id,
-      ...item,
-      ingredients: Array.isArray(item?.ingredients) ? item.ingredients : [],
-      instructions: Array.isArray(item?.instructions) ? item.instructions : [],
-      dietaryTags: Array.isArray(item?.dietaryTags) ? item.dietaryTags : [],
-      comorbidityFriendly: Array.isArray(item?.comorbidityFriendly)
-        ? item.comorbidityFriendly
-        : [],
-      status: item?.status === "published" ? "published" : "draft",
-    }))
+    .map(([id, item]) => {
+      const starterPhoto = STARTER_PHOTO_MAP[id];
+      const imageUrl = sanitizeImageUrl(item?.imageUrl) || starterPhoto?.imageUrl || "";
+      const imageFallbackUrl =
+        sanitizeImageUrl(item?.imageFallbackUrl) || starterPhoto?.imageFallbackUrl || "";
+      const imageCredit = String(item?.imageCredit || starterPhoto?.imageCredit || "").trim();
+      return {
+        id,
+        ...item,
+        imageUrl,
+        imageFallbackUrl,
+        imageCredit,
+        ingredients: Array.isArray(item?.ingredients) ? item.ingredients : [],
+        instructions: Array.isArray(item?.instructions) ? item.instructions : [],
+        dietaryTags: Array.isArray(item?.dietaryTags) ? item.dietaryTags : [],
+        comorbidityFriendly: Array.isArray(item?.comorbidityFriendly)
+          ? item.comorbidityFriendly
+          : [],
+        status: item?.status === "published" ? "published" : "draft",
+      };
+    })
     .filter((r) => includeDrafts || r.status === "published")
     .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
 }
@@ -34,6 +63,7 @@ export function validateRecipeData(data, { forPublish = false } = {}) {
   const description = String(data?.description || "").trim();
   const region = String(data?.region || "").trim();
   const mealType = String(data?.mealType || "").trim();
+  const rawImageUrl = String(data?.imageUrl || "").trim();
   const calories = Number(data?.caloriesPerServing);
   const servings = Number(data?.servings);
   const prepTime = Number(data?.prepTimeMins);
@@ -49,6 +79,9 @@ export function validateRecipeData(data, { forPublish = false } = {}) {
 
   if (title.length < 3) {
     errors.push("Recipe title must be at least 3 characters.");
+  }
+  if (rawImageUrl && !/^(https?:\/\/|\/)/i.test(rawImageUrl)) {
+    errors.push("Recipe image URL must start with https:// or http:// (or leave blank for default cover).");
   }
 
   if (forPublish) {
@@ -110,6 +143,7 @@ function buildRecipeDiff(prev, next) {
     ["status", "Status"],
     ["region", "Region"],
     ["mealType", "Meal Type"],
+    ["imageUrl", "Cover Image URL"],
     ["caloriesPerServing", "Calories/Serving"],
     ["estimatedCostPhp", "Estimated Cost (PHP)"],
     ["servings", "Servings"],
@@ -151,19 +185,48 @@ function buildRecipeDiff(prev, next) {
  * US-04 & US-16: Realtime subscription to centralized Firebase recipe database.
  */
 export function subscribeRecipes(onData, { includeDrafts = false, onError } = {}) {
+  if (!db) {
+    const timer = setTimeout(() => {
+      onData([]);
+      if (typeof onError === "function") {
+        onError(new Error("Offline starter catalog active (configure web/.env for live Firebase sync)."));
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }
+
+  let settled = false;
+  const fallbackTimer = setTimeout(() => {
+    if (!settled) {
+      onData([]);
+      if (typeof onError === "function") {
+        onError(new Error("Connecting to live database — showing starter Filipino recipe catalog."));
+      }
+    }
+  }, 2500);
+
   const recipesRef = ref(db, "recipes");
-  return onValue(
+  const unsub = onValue(
     recipesRef,
     (snapshot) => {
+      settled = true;
+      clearTimeout(fallbackTimer);
       const list = normalizeRecipesSnapshot(snapshot.exists() ? snapshot.val() : null, {
         includeDrafts,
       });
       onData(list);
     },
     (error) => {
+      settled = true;
+      clearTimeout(fallbackTimer);
       if (typeof onError === "function") onError(error);
     }
   );
+
+  return () => {
+    clearTimeout(fallbackTimer);
+    unsub();
+  };
 }
 
 /**
@@ -193,6 +256,8 @@ export async function createRecipe(recipeInput, adminContext) {
     id: newRef.key,
     title: String(recipeInput.title || "").trim(),
     description: String(recipeInput.description || "").trim(),
+    imageUrl: sanitizeImageUrl(recipeInput.imageUrl),
+    imageCredit: String(recipeInput.imageCredit || "").trim(),
     region: String(recipeInput.region || "Tagalog / Southern Luzon").trim(),
     mealType: String(recipeInput.mealType || "Lunch").trim(),
     prepTimeMins: Number(recipeInput.prepTimeMins) || 0,
@@ -266,6 +331,8 @@ export async function updateRecipe(recipeId, recipeInput, previousRecipe, adminC
   const updates = {
     title: String(recipeInput.title || "").trim(),
     description: String(recipeInput.description || "").trim(),
+    imageUrl: sanitizeImageUrl(recipeInput.imageUrl),
+    imageCredit: String(recipeInput.imageCredit || "").trim(),
     region: String(recipeInput.region || "Tagalog / Southern Luzon").trim(),
     mealType: String(recipeInput.mealType || "Lunch").trim(),
     prepTimeMins: Number(recipeInput.prepTimeMins) || 0,
@@ -465,3 +532,127 @@ export function scoreRecipeForUser(recipe, onboarding) {
     reasons: [...new Set(reasons)].slice(0, 3),
   };
 }
+
+/**
+ * Subscribe to the signed-in user's saved recipes map (`users/{uid}/savedRecipes`).
+ * Shared across Web and Mobile for real-time bookmark sync.
+ */
+export function subscribeSavedRecipes(uid, onData) {
+  if (!uid) {
+    onData({});
+    return () => {};
+  }
+  const savedRef = ref(db, `users/${uid}/savedRecipes`);
+  return onValue(
+    savedRef,
+    (snapshot) => {
+      onData(snapshot.exists() ? snapshot.val() : {});
+    },
+    () => {
+      onData({});
+    }
+  );
+}
+
+/**
+ * Toggle bookmark status for a recipe in the user's Saved Recipes list.
+ */
+export async function toggleSavedRecipe(uid, recipe, isCurrentlySaved, collectionId = "favorites") {
+  if (!uid || !recipe?.id) throw new Error("Sign in to save recipes.");
+  const itemRef = ref(db, `users/${uid}/savedRecipes/${recipe.id}`);
+  if (isCurrentlySaved) {
+    await remove(itemRef);
+    return false;
+  }
+  await set(itemRef, {
+    recipeId: recipe.id,
+    title: recipe.title || "",
+    region: recipe.region || "",
+    mealType: recipe.mealType || "",
+    imageUrl: sanitizeImageUrl(recipe.imageUrl),
+    collectionId: collectionId || "favorites",
+    savedAt: serverTimestamp(),
+  });
+  return true;
+}
+
+/**
+ * Move an already-saved recipe (or save a new one) into a specific collection.
+ */
+export async function assignRecipeToCollection(uid, recipe, collectionId) {
+  if (!uid || !recipe?.id) throw new Error("Sign in to organize collections.");
+  const itemRef = ref(db, `users/${uid}/savedRecipes/${recipe.id}`);
+  await update(itemRef, {
+    recipeId: recipe.id,
+    title: recipe.title || "",
+    region: recipe.region || "",
+    mealType: recipe.mealType || "",
+    imageUrl: sanitizeImageUrl(recipe.imageUrl),
+    collectionId: collectionId || "favorites",
+    savedAt: serverTimestamp(),
+  });
+}
+
+/**
+ * Subscribe to the user's custom recipe collections (`users/{uid}/collections`).
+ */
+export function subscribeUserCollections(uid, onData) {
+  if (!uid) {
+    onData([]);
+    return () => {};
+  }
+  const colRef = ref(db, `users/${uid}/collections`);
+  return onValue(
+    colRef,
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onData([]);
+        return;
+      }
+      const list = Object.entries(snapshot.val())
+        .map(([id, item]) => ({ id, ...item }))
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      onData(list);
+    },
+    () => {
+      onData([]);
+    }
+  );
+}
+
+/**
+ * Create a new custom collection (e.g., "Weeknight Ulam", "Healthy Picks").
+ */
+export async function createUserCollection(uid, name, description = "") {
+  if (!uid) throw new Error("Sign in to create collections.");
+  const trimmed = String(name || "").trim();
+  if (trimmed.length < 2) {
+    throw new Error("Collection name must be at least 2 characters.");
+  }
+  const colRef = push(ref(db, `users/${uid}/collections`));
+  const payload = {
+    id: colRef.key,
+    name: trimmed,
+    description: String(description || "").trim(),
+    createdAt: serverTimestamp(),
+  };
+  await set(colRef, payload);
+  return payload;
+}
+
+/**
+ * Delete a custom collection and safely re-assign its recipes back to "favorites".
+ */
+export async function deleteUserCollection(uid, collectionId, savedRecipesMap = {}) {
+  if (!uid || !collectionId) return;
+  const affected = Object.entries(savedRecipesMap || {}).filter(
+    ([, item]) => item?.collectionId === collectionId
+  );
+  for (const [recipeId] of affected) {
+    await update(ref(db, `users/${uid}/savedRecipes/${recipeId}`), {
+      collectionId: "favorites",
+    });
+  }
+  await remove(ref(db, `users/${uid}/collections/${collectionId}`));
+}
+

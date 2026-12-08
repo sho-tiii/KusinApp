@@ -1,20 +1,38 @@
 import { ref, onValue, set, remove, serverTimestamp } from "firebase/database";
 import { db } from "../config/firebase";
+import { STARTER_RECIPES } from "../data/starterRecipes";
+
+const STARTER_PHOTO_MAP = Object.fromEntries(
+  STARTER_RECIPES.map((r) => [
+    r.id,
+    {
+      imageUrl: r.imageUrl || "",
+      imageFallbackUrl: r.imageFallbackUrl || "",
+      imageCredit: r.imageCredit || "",
+    },
+  ])
+);
 
 function normalizePublishedRecipes(val) {
   if (!val || typeof val !== "object") return [];
   return Object.entries(val)
-    .map(([id, item]) => ({
-      id,
-      ...item,
-      ingredients: Array.isArray(item?.ingredients) ? item.ingredients : [],
-      instructions: Array.isArray(item?.instructions) ? item.instructions : [],
-      dietaryTags: Array.isArray(item?.dietaryTags) ? item.dietaryTags : [],
-      comorbidityFriendly: Array.isArray(item?.comorbidityFriendly)
-        ? item.comorbidityFriendly
-        : [],
-      status: item?.status === "published" ? "published" : "draft",
-    }))
+    .map(([id, item]) => {
+      const starterPhoto = STARTER_PHOTO_MAP[id];
+      return {
+        id,
+        ...item,
+        imageUrl: item?.imageUrl || starterPhoto?.imageUrl || "",
+        imageFallbackUrl: item?.imageFallbackUrl || starterPhoto?.imageFallbackUrl || "",
+        imageCredit: item?.imageCredit || starterPhoto?.imageCredit || "",
+        ingredients: Array.isArray(item?.ingredients) ? item.ingredients : [],
+        instructions: Array.isArray(item?.instructions) ? item.instructions : [],
+        dietaryTags: Array.isArray(item?.dietaryTags) ? item.dietaryTags : [],
+        comorbidityFriendly: Array.isArray(item?.comorbidityFriendly)
+          ? item.comorbidityFriendly
+          : [],
+        status: item?.status === "published" ? "published" : "draft",
+      };
+    })
     .filter((r) => r.status === "published")
     .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
 }
@@ -76,6 +94,41 @@ export async function saveQuickMealSlot(uid, dateKey, slotKey, recipe) {
     region: recipe.region || "",
     mealType: recipe.mealType || "",
     updatedAt: serverTimestamp(),
+  });
+}
+
+export function subscribeMobileSavedRecipes(uid, onData) {
+  if (!uid || !db) {
+    onData({});
+    return () => {};
+  }
+  const savedRef = ref(db, `users/${uid}/savedRecipes`);
+  return onValue(
+    savedRef,
+    (snapshot) => {
+      onData(snapshot.exists() ? snapshot.val() : {});
+    },
+    () => {
+      onData({});
+    }
+  );
+}
+
+export async function toggleMobileSavedRecipe(uid, recipe, isCurrentlySaved) {
+  if (!uid || !db || !recipe?.id) return;
+  const itemRef = ref(db, `users/${uid}/savedRecipes/${recipe.id}`);
+  if (isCurrentlySaved) {
+    await remove(itemRef);
+    return;
+  }
+  await set(itemRef, {
+    recipeId: recipe.id,
+    title: recipe.title || "",
+    region: recipe.region || "",
+    mealType: recipe.mealType || "",
+    imageUrl: recipe.imageUrl || "",
+    collectionId: "favorites",
+    savedAt: serverTimestamp(),
   });
 }
 
