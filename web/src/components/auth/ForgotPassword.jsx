@@ -2,8 +2,7 @@ import { useState } from "react";
 import { sendPasswordResetLink } from "../../services/authService";
 
 /**
- * Clean Email Link Password Reset Component (Shared between User and Admin portals).
- * Sends a standard password reset link directly to the user's email without OTP.
+ * Email Link Password Reset Component (Shared between User and Admin portals).
  */
 export default function ForgotPassword({ onBackToLogin, isAdminPortal = false }) {
   const [email, setEmail] = useState("");
@@ -57,40 +56,41 @@ export default function ForgotPassword({ onBackToLogin, isAdminPortal = false })
     return (
       <div className="w-full">
         <div className="text-center mb-6">
-          <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-700 grid place-items-center mx-auto mb-4 border border-amber-200">
+          <div className="w-14 h-14 rounded-full bg-[#FEF3C7] text-[#B45309] grid place-items-center mx-auto mb-4 border border-[#FDE68A]">
             <svg
-              width="26"
-              height="26"
+              width="24"
+              height="24"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
+              aria-hidden="true"
             >
               <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
               <polyline points="22,6 12,13 2,6" />
             </svg>
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight leading-tight">
-            Check Your Email
+          <h1 className="text-2xl font-display font-bold text-[#1C1917] tracking-tight leading-tight">
+            Check your email
           </h1>
-          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+          <p className="mt-2 text-sm text-[#57534E] leading-relaxed">
             We sent a password reset link to:
             <br />
-            <strong className="text-slate-900 font-extrabold text-[0.95rem]">{email}</strong>
+            <strong className="text-[#1C1917] font-bold text-[0.95rem]">{email}</strong>
           </p>
         </div>
 
-        <div className="p-4 mb-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-600 leading-relaxed space-y-2.5">
+        <div className="p-4 mb-4 bg-[#FAF7F2] border border-[#EAE4D8] rounded-xl text-xs text-[#57534E] leading-relaxed space-y-2.5">
           <div className="flex items-start gap-3">
-            <span className="w-5 h-5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 font-bold text-[11px] grid place-items-center shrink-0 mt-0.5">
+            <span className="w-5 h-5 rounded-full bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] font-bold text-[11px] grid place-items-center shrink-0 mt-0.5">
               1
             </span>
             <span>Open the password reset email from KusinApp in your inbox or spam folder.</span>
           </div>
           <div className="flex items-start gap-3">
-            <span className="w-5 h-5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 font-bold text-[11px] grid place-items-center shrink-0 mt-0.5">
+            <span className="w-5 h-5 rounded-full bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] font-bold text-[11px] grid place-items-center shrink-0 mt-0.5">
               2
             </span>
             <span>Click the secure reset link inside the email to choose your new password.</span>
@@ -109,7 +109,7 @@ export default function ForgotPassword({ onBackToLogin, isAdminPortal = false })
         {errorMsg && (
           <div
             role="alert"
-            className="px-3.5 py-3 mb-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm text-center"
+            className="px-3.5 py-3 mb-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold text-center"
           >
             {errorMsg}
           </div>
@@ -117,18 +117,18 @@ export default function ForgotPassword({ onBackToLogin, isAdminPortal = false })
 
         <button
           type="button"
-          className="w-full h-12 px-4 bg-amber-500 hover:bg-amber-600 rounded-2xl text-[0.95rem] font-bold text-white shadow-sm inline-flex items-center justify-center transition-all cursor-pointer"
+          className="w-full h-12 px-4 btn-amber rounded-full text-sm font-bold shadow-sm inline-flex items-center justify-center cursor-pointer"
           onClick={onBackToLogin}
         >
           {isAdminPortal ? "Back to Administrative Sign In" : "Back to Log In"}
         </button>
 
-        <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500">
+        <div className="flex items-center justify-between mt-4 pt-3 border-t border-[#EAE4D8] text-xs text-[#57534E]">
           <button
             type="button"
             onClick={handleResendLink}
             disabled={resending}
-            className="border-0 bg-transparent p-0 font-bold text-amber-700 hover:underline cursor-pointer disabled:opacity-50"
+            className="border-0 bg-transparent p-0 font-bold text-[#B45309] hover:underline cursor-pointer disabled:opacity-50"
           >
             {resending ? "Sending link..." : "Resend reset link"}
           </button>
@@ -139,7 +139,7 @@ export default function ForgotPassword({ onBackToLogin, isAdminPortal = false })
               setErrorMsg("");
               setResendNotice("");
             }}
-            className="border-0 bg-transparent p-0 font-semibold text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
+            className="border-0 bg-transparent p-0 font-semibold text-[#57534E] hover:text-[#1C1917] hover:underline cursor-pointer"
           >
             Use a different email
           </button>
@@ -151,33 +151,34 @@ export default function ForgotPassword({ onBackToLogin, isAdminPortal = false })
   return (
     <div className="w-full">
       <div className="text-center mb-6">
-        <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-700 grid place-items-center mx-auto mb-4 border border-amber-200">
+        <div className="w-14 h-14 rounded-full bg-[#FEF3C7] text-[#B45309] grid place-items-center mx-auto mb-4 border border-[#FDE68A]">
           <svg
-            width="26"
-            height="26"
+            width="24"
+            height="24"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
+            aria-hidden="true"
           >
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
         </div>
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight leading-tight">
-          Forgot Your Password?
+        <h1 className="text-2xl font-display font-bold text-[#1C1917] tracking-tight leading-tight">
+          Reset your password
         </h1>
-        <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-          Enter the email address linked to your KusinApp account and we&apos;ll send you a password reset link.
+        <p className="mt-1.5 text-sm text-[#57534E] leading-relaxed">
+          Enter the email linked to your KusinApp account and we&apos;ll send a reset link.
         </p>
       </div>
 
       {errorMsg && (
         <div
           role="alert"
-          className="px-3.5 py-3 mb-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm leading-relaxed text-center font-medium"
+          className="px-3.5 py-3 mb-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs leading-relaxed text-center font-semibold"
         >
           {errorMsg}
         </div>
@@ -185,17 +186,13 @@ export default function ForgotPassword({ onBackToLogin, isAdminPortal = false })
 
       <form onSubmit={handleRequestLink} noValidate className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label
-            htmlFor="reset-email"
-            className="text-xs font-bold tracking-wider uppercase text-slate-800"
-          >
-            Email Address
+          <label htmlFor="reset-email" className="text-xs font-bold text-[#1C1917]">
+            Email address
           </label>
           <input
             id="reset-email"
             type="email"
-            className="w-full h-12 py-3.5 px-4 bg-slate-50/80 focus:bg-white border border-slate-200 rounded-2xl text-[0.95rem] text-slate-900 placeholder:text-slate-400 outline-none hover:border-slate-300 focus:border-amber-500 focus:shadow-amber-ring transition-all disabled:opacity-60"
-            style={{ minHeight: "50px" }}
+            className="w-full h-12 py-3 px-4 bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] rounded-xl text-[0.95rem] text-[#1C1917] placeholder:text-[#78716C] outline-none hover:border-[#D6CEC0] focus:border-[#F59E0B] focus:shadow-amber-ring transition-[border-color,background-color,box-shadow] disabled:opacity-60"
             placeholder={isAdminPortal ? "admin@kusinapp.ph" : "juan@example.com"}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -206,13 +203,12 @@ export default function ForgotPassword({ onBackToLogin, isAdminPortal = false })
 
         <button
           type="submit"
-          className="w-full h-14 py-3.5 px-6 bg-amber-500 hover:bg-amber-600 rounded-full text-base font-extrabold text-white shadow-[0_8px_20px_-4px_rgba(245,158,11,0.45)] inline-flex items-center justify-center gap-2 transition-all disabled:opacity-55 cursor-pointer"
-          style={{ minHeight: "54px" }}
+          className="w-full h-12 py-3 px-6 btn-amber rounded-full text-sm font-bold shadow-sm inline-flex items-center justify-center gap-2 disabled:opacity-55 cursor-pointer"
           disabled={isLoading}
         >
           {isLoading && (
             <span
-              className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"
+              className="w-4 h-4 border-2 border-[#1C1917]/30 border-t-[#1C1917] rounded-full animate-spin"
               aria-hidden="true"
             />
           )}
@@ -220,10 +216,10 @@ export default function ForgotPassword({ onBackToLogin, isAdminPortal = false })
         </button>
       </form>
 
-      <p className="flex items-center justify-center mt-5 text-sm text-slate-600">
+      <p className="flex items-center justify-center mt-5 text-xs text-[#57534E]">
         <button
           type="button"
-          className="border-0 bg-transparent p-0 font-bold text-amber-700 hover:underline cursor-pointer"
+          className="border-0 bg-transparent p-0 font-bold text-[#B45309] hover:underline cursor-pointer"
           onClick={onBackToLogin}
         >
           {isAdminPortal ? "← Back to Administrative Sign In" : "← Back to Log In"}

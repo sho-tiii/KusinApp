@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 /**
- * Password input with show/hide toggle, styled with Tailwind CSS matching the KusinApp prototype.
+ * Password input with accessible show/hide toggle matching the KusinApp warm kitchen palette.
  */
 export default function PasswordInput({
   id,
@@ -19,12 +19,11 @@ export default function PasswordInput({
       <input
         id={id}
         type={visible ? "text" : "password"}
-        className={`w-full h-12 py-3.5 pl-4 pr-11 rounded-2xl border text-[0.95rem] text-slate-900 placeholder:text-slate-400 outline-none transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed ${
+        className={`w-full h-12 py-3 pl-4 pr-11 rounded-xl border text-[0.95rem] text-[#1C1917] placeholder:text-[#78716C] outline-none transition-[border-color,background-color,box-shadow] duration-150 disabled:opacity-60 disabled:cursor-not-allowed ${
           invalid
             ? "border-red-600 bg-red-50/40 focus:border-red-600 focus:ring-2 focus:ring-red-500/20"
-            : "border-slate-200 bg-slate-50/80 hover:border-slate-300 focus:bg-white focus:border-amber-500 focus:shadow-amber-ring"
+            : "border-[#EAE4D8] bg-[#FAF7F2] hover:border-[#D6CEC0] focus:bg-white focus:border-[#F59E0B] focus:shadow-amber-ring"
         }`}
-        style={{ minHeight: "50px" }}
         placeholder={placeholder}
         value={value}
         onChange={onChange}
@@ -34,7 +33,7 @@ export default function PasswordInput({
       />
       <button
         type="button"
-        className="absolute right-2.5 grid place-items-center w-8 h-8 rounded-full bg-transparent text-slate-400 hover:text-slate-700 hover:bg-slate-900/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        className="absolute right-2 grid place-items-center w-9 h-9 rounded-full bg-transparent text-[#57534E] hover:text-[#1C1917] hover:bg-[#1C1917]/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? "Hide password" : "Show password"}
         aria-pressed={visible}

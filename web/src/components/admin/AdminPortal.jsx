@@ -90,6 +90,7 @@ function NavIcon({ name }) {
     strokeWidth: "2",
     strokeLinecap: "round",
     strokeLinejoin: "round",
+    "aria-hidden": "true",
   };
   if (name === "dashboard") {
     return (
@@ -125,8 +126,66 @@ function NavIcon({ name }) {
   );
 }
 
+function KpiIcon({ type }) {
+  const props = {
+    width: 16,
+    height: 16,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": "true",
+  };
+  if (type === "recipes") {
+    return (
+      <svg {...props}>
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+      </svg>
+    );
+  }
+  if (type === "ingredients") {
+    return (
+      <svg {...props}>
+        <line x1="8" y1="6" x2="21" y2="6" />
+        <line x1="8" y1="12" x2="21" y2="12" />
+        <line x1="8" y1="18" x2="21" y2="18" />
+        <line x1="3" y1="6" x2="3.01" y2="6" />
+        <line x1="3" y1="12" x2="3.01" y2="12" />
+        <line x1="3" y1="18" x2="3.01" y2="18" />
+      </svg>
+    );
+  }
+  if (type === "photos") {
+    return (
+      <svg {...props}>
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <circle cx="8.5" cy="8.5" r="1.5" />
+        <polyline points="21 15 16 10 5 21" />
+      </svg>
+    );
+  }
+  if (type === "drafts") {
+    return (
+      <svg {...props}>
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 15 14" />
+    </svg>
+  );
+}
+
 /**
- * 1:1 Figma-faithful Admin & Super Admin Portal (ADMIN - Dashboard, Recipe Management, Activity Logs).
+ * Admin & Super Admin Portal with strict RBAC gating, live PHT clock,
+ * distinct KPI icons, and direct draft-review routing.
  */
 export default function AdminPortal({
   user,
@@ -137,13 +196,23 @@ export default function AdminPortal({
 }) {
   const isSuperAdmin = profile?.role === "super_admin";
   const [activeSection, setActiveSection] = useState("dashboard");
+  const [recipeStatusPreset, setRecipeStatusPreset] = useState({ status: "all", _ts: 0 });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [clockText, setClockText] = useState(() => formatPhtNow());
 
   const [recipes, setRecipes] = useState([]);
   const [logs, setLogs] = useState([]);
+
+  // Live 30-second PHT clock
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setClockText(formatPhtNow());
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const unsubRecipes = subscribeRecipes(setRecipes, { includeDrafts: true });
@@ -191,18 +260,24 @@ export default function AdminPortal({
   const regionBreakdown = useMemo(() => computeExactRegionBreakdown(recipes), [recipes]);
   const recentLogs = useMemo(() => logs.slice(0, 5), [logs]);
 
-  const navItems = [
-    { id: "dashboard", label: "Dashboard", icon: "dashboard" },
-    { id: "recipes", label: "Recipe Management", icon: "recipes" },
-    {
-      id: "oversight",
-      label: isSuperAdmin ? "Activity Logs" : "Activity Logs",
-      icon: "logs",
-    },
-    { id: "profile", label: "Account & Security", icon: "profile" },
-  ];
+  // Strict RBAC: Activity Logs is strictly Super Admin only
+  const navItems = useMemo(() => {
+    const items = [
+      { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+      { id: "recipes", label: "Recipe Management", icon: "recipes" },
+    ];
+    if (isSuperAdmin) {
+      items.push({ id: "oversight", label: "Activity Logs", icon: "logs" });
+    }
+    items.push({ id: "profile", label: "Account & Security", icon: "profile" });
+    return items;
+  }, [isSuperAdmin]);
 
-  const selectSection = (id) => {
+  const selectSection = (id, statusFilter = "all") => {
+    if (id === "oversight" && !isSuperAdmin) return;
+    if (id === "recipes") {
+      setRecipeStatusPreset((prev) => ({ status: statusFilter, _ts: prev._ts + 1 }));
+    }
     setActiveSection(id);
     setMobileNavOpen(false);
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
@@ -218,16 +293,60 @@ export default function AdminPortal({
     }
   };
 
+  const kpiCards = [
+    {
+      label: "Total recipes",
+      value: kpis.total,
+      sub: `${kpis.published} published · ${kpis.drafts} drafts`,
+      link: "View recipes →",
+      icon: "recipes",
+      onClick: () => selectSection("recipes", "all"),
+    },
+    {
+      label: "Ingredients tracked",
+      value: kpis.uniqueIngredients,
+      sub: "Unique items across catalog",
+      link: "Manage catalog →",
+      icon: "ingredients",
+      onClick: () => selectSection("recipes", "all"),
+    },
+    {
+      label: "Photo coverage",
+      value: `${kpis.photoCoveragePct}%`,
+      sub: `${kpis.withPhoto} of ${kpis.total} recipes with photo`,
+      link: "Review recipes →",
+      icon: "photos",
+      onClick: () => selectSection("recipes", "all"),
+    },
+    isSuperAdmin
+      ? {
+          label: "Activity logs",
+          value: kpis.logCount,
+          sub: "Read-only audit trail entries",
+          link: "View logs →",
+          icon: "logs",
+          onClick: () => selectSection("oversight"),
+        }
+      : {
+          label: "Drafts pending",
+          value: kpis.drafts,
+          sub: kpis.drafts > 0 ? "Awaiting publication" : "All dishes published",
+          link: "Review drafts →",
+          icon: "drafts",
+          onClick: () => selectSection("recipes", "draft"),
+        },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex">
-      {/* Desktop Flat White Left Sidebar (1:1 Figma ADMIN) */}
+    <div className="min-h-screen bg-[#FAF7F2] text-[#1C1917] flex">
+      {/* Desktop Left Sidebar */}
       <aside
-        className={`hidden md:flex flex-col bg-white border-r border-[#EBEBEB] sticky top-0 h-screen transition-all duration-200 shrink-0 ${
-          sidebarCollapsed ? "w-[68px]" : "w-[228px]"
+        className={`hidden md:flex flex-col bg-white border-r border-[#EAE4D8] sticky top-0 h-screen transition-[width] duration-200 shrink-0 ${
+          sidebarCollapsed ? "w-[68px]" : "w-[232px]"
         }`}
       >
         <div
-          className={`h-[64px] px-4 border-b border-[#F3F4F6] flex items-center ${
+          className={`h-[64px] px-4 border-b border-[#EAE4D8] flex items-center ${
             sidebarCollapsed ? "justify-center" : "justify-between"
           }`}
         >
@@ -241,8 +360,9 @@ export default function AdminPortal({
           <button
             type="button"
             onClick={() => setSidebarCollapsed((c) => !c)}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="w-7 h-7 rounded-lg text-[#9CA3AF] hover:text-[#111827] hover:bg-[#F3F4F6] grid place-items-center text-xs cursor-pointer border-0 bg-transparent"
+            className="w-8 h-8 rounded-lg text-[#57534E] hover:text-[#1C1917] hover:bg-[#FAF7F2] grid place-items-center text-xs cursor-pointer border-0 bg-transparent"
           >
             {sidebarCollapsed ? "»" : "«"}
           </button>
@@ -255,14 +375,15 @@ export default function AdminPortal({
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? "page" : undefined}
                 onClick={() => selectSection(item.id)}
                 title={sidebarCollapsed ? item.label : undefined}
                 className={`w-full flex items-center ${
                   sidebarCollapsed ? "justify-center px-0" : "gap-2.5 px-3"
-                } h-10 rounded-[10px] text-xs transition-all cursor-pointer border-0 ${
+                } h-10 rounded-xl text-xs transition-colors cursor-pointer border-0 ${
                   active
-                    ? "bg-[#F59E0B] text-white font-bold shadow-[0_4px_12px_rgba(245,158,11,0.28)]"
-                    : "bg-transparent text-[#4B5563] font-medium hover:bg-[#F3F4F6] hover:text-[#111827]"
+                    ? "bg-[#F59E0B] text-[#1C1917] font-bold shadow-sm"
+                    : "bg-transparent text-[#57534E] font-medium hover:bg-[#FAF7F2] hover:text-[#1C1917]"
                 }`}
               >
                 <NavIcon name={item.icon} />
@@ -272,16 +393,16 @@ export default function AdminPortal({
           })}
         </nav>
 
-        <div className="p-3 border-t border-[#F3F4F6] space-y-1">
+        <div className="p-3 border-t border-[#EAE4D8] space-y-1">
           <button
             type="button"
             onClick={onSwitchToUserPortal}
             title={sidebarCollapsed ? "Back to KusinApp Web" : undefined}
             className={`w-full flex items-center ${
               sidebarCollapsed ? "justify-center" : "gap-2 px-3"
-            } h-9 rounded-lg text-xs font-medium text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] border-0 bg-transparent cursor-pointer`}
+            } h-9 rounded-lg text-xs font-medium text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917] border-0 bg-transparent cursor-pointer`}
           >
-            <span>←</span>
+            <span aria-hidden="true">←</span>
             {!sidebarCollapsed && <span>KusinApp Web</span>}
           </button>
           <button
@@ -290,9 +411,9 @@ export default function AdminPortal({
             title={sidebarCollapsed ? "Sign Out" : undefined}
             className={`w-full flex items-center ${
               sidebarCollapsed ? "justify-center" : "gap-2 px-3"
-            } h-9 rounded-lg text-xs font-medium text-[#DC2626] hover:bg-red-50 border-0 bg-transparent cursor-pointer`}
+            } h-9 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-50 border-0 bg-transparent cursor-pointer`}
           >
-            <span>⎋</span>
+            <span aria-hidden="true">⎋</span>
             {!sidebarCollapsed && <span>Sign Out</span>}
           </button>
         </div>
@@ -301,16 +422,16 @@ export default function AdminPortal({
       {/* Mobile Sidebar Drawer */}
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-50 md:hidden bg-black/40"
+          className="fixed inset-0 z-50 md:hidden bg-[#1C1917]/45"
           onClick={() => setMobileNavOpen(false)}
           role="presentation"
         >
           <div
-            className="w-[250px] h-full bg-white p-4 flex flex-col justify-between shadow-2xl"
+            className="w-[252px] h-full bg-white p-4 flex flex-col justify-between shadow-modal"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <div className="flex items-center justify-between pb-4 mb-3 border-b border-[#F3F4F6]">
+              <div className="flex items-center justify-between pb-4 mb-3 border-b border-[#EAE4D8]">
                 <img
                   src="/assets/kusinapp-logo-horizontal.png"
                   alt="KusinApp"
@@ -318,8 +439,9 @@ export default function AdminPortal({
                 />
                 <button
                   type="button"
+                  aria-label="Close admin menu"
                   onClick={() => setMobileNavOpen(false)}
-                  className="w-8 h-8 rounded-lg bg-[#F3F4F6] text-[#4B5563] border-0 cursor-pointer"
+                  className="w-8 h-8 rounded-lg bg-[#FAF7F2] text-[#57534E] border border-[#EAE4D8] cursor-pointer"
                 >
                   ×
                 </button>
@@ -330,10 +452,10 @@ export default function AdminPortal({
                     key={item.id}
                     type="button"
                     onClick={() => selectSection(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 h-10 rounded-[10px] text-xs cursor-pointer border-0 ${
+                    className={`w-full flex items-center gap-2.5 px-3 h-10 rounded-xl text-xs cursor-pointer border-0 ${
                       activeSection === item.id
-                        ? "bg-[#F59E0B] text-white font-bold"
-                        : "bg-transparent text-[#4B5563] font-medium hover:bg-[#F3F4F6]"
+                        ? "bg-[#F59E0B] text-[#1C1917] font-bold"
+                        : "bg-transparent text-[#57534E] font-medium hover:bg-[#FAF7F2]"
                     }`}
                   >
                     <NavIcon name={item.icon} />
@@ -342,11 +464,11 @@ export default function AdminPortal({
                 ))}
               </div>
             </div>
-            <div className="space-y-1.5 pt-3 border-t border-[#F3F4F6]">
+            <div className="space-y-1.5 pt-3 border-t border-[#EAE4D8]">
               <button
                 type="button"
                 onClick={onSwitchToUserPortal}
-                className="w-full h-9 rounded-lg bg-[#F3F4F6] text-xs font-bold text-[#374151] border-0 cursor-pointer"
+                className="w-full h-9 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-xs font-bold text-[#1C1917] cursor-pointer"
               >
                 ← KusinApp Web
               </button>
@@ -356,7 +478,7 @@ export default function AdminPortal({
                   setMobileNavOpen(false);
                   setLogoutModalOpen(true);
                 }}
-                className="w-full h-9 rounded-lg bg-red-50 text-xs font-bold text-[#DC2626] border-0 cursor-pointer"
+                className="w-full h-9 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700 cursor-pointer"
               >
                 Sign Out
               </button>
@@ -367,64 +489,72 @@ export default function AdminPortal({
 
       {/* Right Workspace Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* 1:1 Figma Admin Topbar */}
-        <header className="sticky top-0 z-30 h-[64px] bg-white border-b border-[#EBEBEB] px-4 sm:px-7 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 h-[64px] bg-white border-b border-[#EAE4D8] px-4 sm:px-7 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open admin navigation"
-              className="md:hidden w-9 h-9 rounded-lg bg-[#F3F4F6] text-[#374151] grid place-items-center border-0 cursor-pointer"
+              aria-expanded={mobileNavOpen}
+              className="md:hidden w-9 h-9 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-[#1C1917] grid place-items-center cursor-pointer"
             >
               ☰
             </button>
 
-            {/* Date & Time Pill (1:1 Figma) */}
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAF8F4] border border-[#EFECE6] text-[11.5px] font-medium text-[#4B5563]">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2.1">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#EAE4D8] text-xs font-medium text-[#57534E] tabular-nums">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#B45309" strokeWidth="2.1" aria-hidden="true">
                 <rect x="3" y="4" width="18" height="18" rx="2" />
                 <line x1="16" y1="2" x2="16" y2="6" />
                 <line x1="8" y1="2" x2="8" y2="6" />
                 <line x1="3" y1="10" x2="21" y2="10" />
               </svg>
-              <span>{formatPhtNow()}</span>
+              <span>{clockText}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            {/* Notification Bell with status dot */}
+          <div className="flex items-center gap-3.5">
+            {/* Draft Notification Bell -> routes directly to Recipe Management filtered to drafts */}
             <button
               type="button"
-              onClick={() => selectSection("oversight")}
-              aria-label="View activity notifications"
-              className="relative w-8 h-8 rounded-full hover:bg-[#F3F4F6] text-[#4B5563] grid place-items-center border-0 bg-transparent cursor-pointer"
+              onClick={() => selectSection("recipes", kpis.drafts > 0 ? "draft" : "all")}
+              aria-label={
+                kpis.drafts > 0
+                  ? `Review ${kpis.drafts} draft recipes`
+                  : "Open recipe management"
+              }
+              title={
+                kpis.drafts > 0
+                  ? `${kpis.drafts} draft recipe(s) awaiting publish`
+                  : "All recipes published"
+              }
+              className="relative w-9 h-9 rounded-full hover:bg-[#FAF7F2] text-[#57534E] hover:text-[#1C1917] grid place-items-center border-0 bg-transparent cursor-pointer"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
               {kpis.drafts > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#DC2626]" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-600" />
               )}
             </button>
 
-            {/* Admin Profile Cluster (1:1 Figma) */}
+            {/* Admin Profile Cluster */}
             <button
               type="button"
               onClick={() => selectSection("profile")}
-              className="flex items-center gap-2.5 bg-transparent border-0 p-0 cursor-pointer text-left"
+              className="flex items-center gap-2.5 bg-transparent border-0 p-1 rounded-xl hover:bg-[#FAF7F2] cursor-pointer text-left"
             >
-              <div className="w-8 h-8 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 grid place-items-center text-xs font-extrabold text-[#B45309] shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 grid place-items-center text-xs font-extrabold text-[#92400E] shrink-0">
                 {initials || "A"}
               </div>
               <div className="hidden sm:block leading-tight">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-[#111827]">{displayName}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#B45309] text-[10px] font-bold">
+                  <span className="text-xs font-bold text-[#1C1917]">{displayName}</span>
+                  <span className="px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#92400E] text-[10.5px] font-bold">
                     {isSuperAdmin ? "Super Admin" : "Admin"}
                   </span>
                 </div>
-                <div className="text-[10.5px] text-[#9CA3AF]">
+                <div className="text-[11px] text-[#57534E]">
                   {isSuperAdmin ? "Platform Oversight" : "Culinary Operations"}
                 </div>
               </div>
@@ -432,76 +562,41 @@ export default function AdminPortal({
           </div>
         </header>
 
-        {/* Main Workspace Canvas */}
         <main className="max-w-[1160px] w-full mx-auto px-4 sm:px-7 py-7 flex-1">
-          {/* =============================================================== */}
-          {/* SECTION 1: ADMIN DASHBOARD (1:1 FIGMA)                          */}
-          {/* =============================================================== */}
           {activeSection === "dashboard" && (
             <div className="space-y-5">
               <div>
-                <h1 className="text-2xl font-extrabold text-[#111827] tracking-tight">Dashboard</h1>
-                <p className="text-xs text-[#6B7280] mt-0.5">
-                  An at-a-glance overview of KusinApp&apos;s recipes, ingredients, coverage, and activity.
+                <h1 className="text-2xl font-display font-bold text-[#1C1917] tracking-tight">
+                  Dashboard
+                </h1>
+                <p className="text-xs sm:text-sm text-[#57534E] mt-0.5">
+                  Overview of KusinApp&apos;s Filipino recipe catalog, photography coverage, and operations.
                 </p>
               </div>
 
-              {/* 4-Column KPI Row (1:1 Figma) */}
+              {/* 4-Column KPI Row with Distinct Semantic Icons */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                {[
-                  {
-                    label: "Total recipes",
-                    value: kpis.total,
-                    sub: `${kpis.published} published · ${kpis.drafts} drafts`,
-                    link: "View recipes →",
-                    onClick: () => selectSection("recipes"),
-                  },
-                  {
-                    label: "Ingredients tracked",
-                    value: kpis.uniqueIngredients,
-                    sub: "Unique items across catalog",
-                    link: "Manage catalog →",
-                    onClick: () => selectSection("recipes"),
-                  },
-                  {
-                    label: "Photo coverage",
-                    value: `${kpis.photoCoveragePct}%`,
-                    sub: `${kpis.withPhoto} of ${kpis.total} recipes with photo`,
-                    link: "Review recipes →",
-                    onClick: () => selectSection("recipes"),
-                  },
-                  {
-                    label: "Activity logs",
-                    value: kpis.logCount,
-                    sub: "Immutable audit trail entries",
-                    link: "View logs →",
-                    onClick: () => selectSection("oversight"),
-                  },
-                ].map((card) => (
+                {kpiCards.map((card) => (
                   <div
                     key={card.label}
-                    className="bg-white border border-[#EBEBEB] rounded-xl p-5 flex flex-col justify-between"
+                    className="bg-white border border-[#EAE4D8] rounded-xl p-5 flex flex-col justify-between shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-xs font-medium text-[#6B7280]">{card.label}</div>
-                        <div className="mt-2 text-[28px] font-extrabold text-[#111827] leading-none">
+                        <div className="text-xs font-semibold text-[#57534E]">{card.label}</div>
+                        <div className="mt-2 text-[28px] font-display font-bold text-[#1C1917] leading-none tabular-nums">
                           {card.value}
                         </div>
-                        <div className="mt-2 text-[11px] text-[#9CA3AF]">{card.sub}</div>
+                        <div className="mt-2 text-xs text-[#57534E]">{card.sub}</div>
                       </div>
-                      <span className="w-9 h-9 rounded-lg bg-[#FFF7E6] border border-[#FDE68A]/60 text-[#D97706] grid place-items-center shrink-0">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <rect x="4" y="4" width="16" height="16" rx="2.5" />
-                          <line x1="8" y1="9" x2="16" y2="9" />
-                          <line x1="8" y1="13" x2="13" y2="13" />
-                        </svg>
+                      <span className="w-9 h-9 rounded-lg bg-[#FDF8EE] border border-[#FDE68A] text-[#B45309] grid place-items-center shrink-0">
+                        <KpiIcon type={card.icon} />
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={card.onClick}
-                      className="mt-4 text-left text-[11.5px] font-bold text-[#D97706] hover:text-[#B45309] bg-transparent border-0 p-0 cursor-pointer"
+                      className="mt-4 text-left text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 p-0 cursor-pointer"
                     >
                       {card.link}
                     </button>
@@ -509,27 +604,30 @@ export default function AdminPortal({
                 ))}
               </div>
 
-              {/* 2-Column Middle Grid: Needs your attention + Recipes by region (Exact 100%) */}
+              {/* 2-Column Middle Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div className="bg-white border border-[#EBEBEB] rounded-xl p-5">
-                  <h2 className="text-sm font-extrabold text-[#111827]">Needs your attention</h2>
-                  <p className="text-[11.5px] text-[#9CA3AF] mt-0.5 mb-4">
-                    Items that may need a decision or follow-up.
+                <div className="bg-white border border-[#EAE4D8] rounded-xl p-5 shadow-sm">
+                  <h2 className="text-sm font-display font-bold text-[#1C1917]">
+                    Needs your attention
+                  </h2>
+                  <p className="text-xs text-[#57534E] mt-0.5 mb-4">
+                    Items that may need review or follow-up.
                   </p>
 
-                  <div className="divide-y divide-[#F3F4F6]">
+                  <div className="divide-y divide-[#EAE4D8]">
                     <div className="py-3 flex items-center justify-between gap-3">
                       <div className="flex items-start gap-2.5">
                         <span
+                          aria-hidden="true"
                           className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                            kpis.drafts > 0 ? "bg-[#F59E0B]" : "bg-[#10B981]"
+                            kpis.drafts > 0 ? "bg-[#F59E0B]" : "bg-emerald-600"
                           }`}
                         />
                         <div>
-                          <div className="text-xs font-bold text-[#111827]">
+                          <div className="text-xs font-bold text-[#1C1917] tabular-nums">
                             {kpis.drafts} {kpis.drafts === 1 ? "recipe" : "recipes"} awaiting publish
                           </div>
-                          <div className="text-[11px] text-[#9CA3AF]">
+                          <div className="text-xs text-[#57534E]">
                             {kpis.drafts > 0
                               ? "Saved as drafts, not yet visible to users"
                               : "All recipes in the catalog are published"}
@@ -538,8 +636,8 @@ export default function AdminPortal({
                       </div>
                       <button
                         type="button"
-                        onClick={() => selectSection("recipes")}
-                        className="text-xs font-bold text-[#D97706] hover:text-[#B45309] bg-transparent border-0 cursor-pointer shrink-0"
+                        onClick={() => selectSection("recipes", kpis.drafts > 0 ? "draft" : "all")}
+                        className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer shrink-0"
                       >
                         Review ›
                       </button>
@@ -548,15 +646,16 @@ export default function AdminPortal({
                     <div className="py-3 flex items-center justify-between gap-3">
                       <div className="flex items-start gap-2.5">
                         <span
+                          aria-hidden="true"
                           className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                            kpis.missingPhoto > 0 ? "bg-[#EF4444]" : "bg-[#10B981]"
+                            kpis.missingPhoto > 0 ? "bg-red-600" : "bg-emerald-600"
                           }`}
                         />
                         <div>
-                          <div className="text-xs font-bold text-[#111827]">
+                          <div className="text-xs font-bold text-[#1C1917] tabular-nums">
                             {kpis.missingPhoto} {kpis.missingPhoto === 1 ? "recipe" : "recipes"} missing cover photo
                           </div>
-                          <div className="text-[11px] text-[#9CA3AF]">
+                          <div className="text-xs text-[#57534E]">
                             {kpis.missingPhoto > 0
                               ? "Add a Wikimedia or custom URL in Recipe Management"
                               : "100% of catalog dishes have verified photography"}
@@ -565,70 +664,71 @@ export default function AdminPortal({
                       </div>
                       <button
                         type="button"
-                        onClick={() => selectSection("recipes")}
-                        className="text-xs font-bold text-[#D97706] hover:text-[#B45309] bg-transparent border-0 cursor-pointer shrink-0"
+                        onClick={() => selectSection("recipes", "all")}
+                        className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer shrink-0"
                       >
                         Review ›
                       </button>
                     </div>
 
-                    <div className="py-3 flex items-center justify-between gap-3">
-                      <div className="flex items-start gap-2.5">
-                        <span className="w-2 h-2 rounded-full mt-1.5 shrink-0 bg-[#6B7280]" />
-                        <div>
-                          <div className="text-xs font-bold text-[#111827]">
-                            {kpis.logCount} content changes logged
-                          </div>
-                          <div className="text-[11px] text-[#9CA3AF]">
-                            Read-only audit records synced to Firebase RTDB
+                    {isSuperAdmin && (
+                      <div className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-start gap-2.5">
+                          <span aria-hidden="true" className="w-2 h-2 rounded-full mt-1.5 shrink-0 bg-[#57534E]" />
+                          <div>
+                            <div className="text-xs font-bold text-[#1C1917] tabular-nums">
+                              {kpis.logCount} content changes logged
+                            </div>
+                            <div className="text-xs text-[#57534E]">
+                              Read-only audit records synced to Firebase RTDB
+                            </div>
                           </div>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => selectSection("oversight")}
+                          className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer shrink-0"
+                        >
+                          Review ›
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => selectSection("oversight")}
-                        className="text-xs font-bold text-[#D97706] hover:text-[#B45309] bg-transparent border-0 cursor-pointer shrink-0"
-                      >
-                        Review ›
-                      </button>
-                    </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Recipes by Region (Exact 100% Sum — Fixes Figma 101% Bug) */}
-                <div className="bg-white border border-[#EBEBEB] rounded-xl p-5">
+                {/* Recipes by Region */}
+                <div className="bg-white border border-[#EAE4D8] rounded-xl p-5 shadow-sm">
                   <div className="flex items-start justify-between gap-2 mb-4">
                     <div>
-                      <h2 className="text-sm font-extrabold text-[#111827]">Recipes by region</h2>
-                      <p className="text-[11.5px] text-[#9CA3AF] mt-0.5">
-                        Share of current catalog, by region of origin (exact 100%).
+                      <h2 className="text-sm font-display font-bold text-[#1C1917]">
+                        Recipes by region
+                      </h2>
+                      <p className="text-xs text-[#57534E] mt-0.5">
+                        Share of current catalog by Philippine archipelago group (exact 100%).
                       </p>
                     </div>
-                    <span className="w-7 h-7 rounded-lg bg-[#F3F4F6] text-[#6B7280] grid place-items-center text-xs">
-                      ◎
-                    </span>
                   </div>
 
                   {regionBreakdown.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-[#9CA3AF]">
+                    <div className="py-8 text-center text-xs text-[#57534E]">
                       No recipes found in Firebase yet. Seed starter recipes in Recipe Management.
                     </div>
                   ) : (
                     <div className="space-y-4">
                       {regionBreakdown.map((item) => (
                         <div key={item.label}>
-                          <div className="flex items-center justify-between text-xs mb-1.5">
-                            <span className="font-bold text-[#1F2937]">
+                          <div className="flex items-center justify-between text-xs mb-1.5 tabular-nums">
+                            <span className="font-bold text-[#1C1917]">
                               {item.label}{" "}
-                              <span className="font-normal text-[#9CA3AF]">
+                              <span className="font-normal text-[#57534E]">
                                 ({item.count} {item.count === 1 ? "recipe" : "recipes"})
                               </span>
                             </span>
-                            <span className="font-extrabold text-[#111827]">{item.pct}%</span>
+                            <span className="font-bold text-[#1C1917]">{item.pct}%</span>
                           </div>
-                          <div className="w-full h-2 rounded-full bg-[#F3F4F6] overflow-hidden">
+                          <div className="w-full h-2 rounded-full bg-[#FAF7F2] overflow-hidden">
                             <div
-                              className="h-full rounded-full bg-[#F59E0B] transition-all duration-500"
+                              className="h-full rounded-full bg-[#F59E0B] transition-[width] duration-300"
                               style={{ width: `${Math.max(4, item.pct)}%` }}
                             />
                           </div>
@@ -639,68 +739,74 @@ export default function AdminPortal({
                 </div>
               </div>
 
-              {/* Bottom Recent Activity Card (1:1 Figma) */}
-              <div className="bg-white border border-[#EBEBEB] rounded-xl p-5">
-                <div className="flex items-center justify-between gap-2 mb-4">
-                  <div>
-                    <h2 className="text-sm font-extrabold text-[#111827]">Recent activity</h2>
-                    <p className="text-[11.5px] text-[#9CA3AF] mt-0.5">
-                      Latest content changes across Recipe Management and Catalog Oversight.
-                    </p>
+              {/* Recent Activity (Strictly Super Admin only) */}
+              {isSuperAdmin && (
+                <div className="bg-white border border-[#EAE4D8] rounded-xl p-5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h2 className="text-sm font-display font-bold text-[#1C1917]">
+                        Recent activity
+                      </h2>
+                      <p className="text-xs text-[#57534E] mt-0.5">
+                        Latest content changes across Recipe Management and Catalog Operations.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => selectSection("oversight")}
+                      className="text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 cursor-pointer"
+                    >
+                      View all →
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => selectSection("oversight")}
-                    className="text-xs font-bold text-[#D97706] hover:text-[#B45309] bg-transparent border-0 cursor-pointer"
-                  >
-                    View all →
-                  </button>
-                </div>
 
-                {recentLogs.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[#9CA3AF]">
-                    No content changes logged yet.
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-[#F3F4F6] text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">
-                          <th className="py-2 pr-4">Description</th>
-                          <th className="py-2 text-right">Date &amp; Time</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#F3F4F6] text-xs">
-                        {recentLogs.map((log) => (
-                          <tr key={log.id} className="hover:bg-[#FAFAFA]">
-                            <td className="py-3 pr-4 text-[#374151]">
-                              <span className="font-bold text-[#111827]">{log.entityTitle}</span>
-                              {log.summary ? ` — ${log.summary}` : ""}
-                            </td>
-                            <td className="py-3 text-right text-[#9CA3AF] whitespace-nowrap">
-                              {formatShortTimestamp(log.timestamp)}
-                            </td>
+                  {recentLogs.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-[#57534E]">
+                      No content changes logged yet.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-[#EAE4D8] text-xs font-bold text-[#57534E]">
+                            <th className="py-2 pr-4">Description</th>
+                            <th className="py-2 text-right">Date &amp; Time</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
+                        </thead>
+                        <tbody className="divide-y divide-[#EAE4D8] text-xs">
+                          {recentLogs.map((log) => (
+                            <tr key={log.id} className="hover:bg-[#FAF7F2]">
+                              <td className="py-3 pr-4 text-[#44403C]">
+                                <span className="font-bold text-[#1C1917]">{log.entityTitle}</span>
+                                {log.summary ? ` — ${log.summary}` : ""}
+                              </td>
+                              <td className="py-3 text-right text-[#57534E] whitespace-nowrap tabular-nums">
+                                {formatShortTimestamp(log.timestamp)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
-          {/* SECTION 2: RECIPE MANAGEMENT (US-16) */}
           {activeSection === "recipes" && (
-            <AdminRecipeManager user={user} profile={profile} />
+            <AdminRecipeManager
+              key={recipeStatusPreset._ts}
+              user={user}
+              profile={profile}
+              initialStatusFilter={recipeStatusPreset.status}
+            />
           )}
 
-          {/* SECTION 3: ACTIVITY LOGS / CONTENT OVERSIGHT (US-26) */}
-          {activeSection === "oversight" && (
-            <SuperAdminOversight role={profile?.role || "admin"} />
+          {activeSection === "oversight" && isSuperAdmin && (
+            <SuperAdminOversight role={profile?.role || "super_admin"} />
           )}
 
-          {/* SECTION 4: ACCOUNT & SECURITY */}
           {activeSection === "profile" && (
             <AdminProfile
               user={user}
@@ -718,7 +824,7 @@ export default function AdminPortal({
         isOpen={logoutModalOpen}
         onClose={() => setLogoutModalOpen(false)}
         onConfirm={confirmSignOut}
-        title="Sign Out of KusinApp"
+        title="Sign out of KusinApp"
         message="Are you sure you want to end your administrative session?"
         confirmText="Sign Out"
         cancelText="Cancel"

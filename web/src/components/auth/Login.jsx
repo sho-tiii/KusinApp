@@ -4,8 +4,7 @@ import PasswordInput from "../common/PasswordInput";
 import ForgotPassword from "./ForgotPassword";
 
 /**
- * User Authentication Screen (Login.jsx) — Styled to match the KusinApp Web Login Prototype (image.png)
- * without the extra KusinApp logo inside the card.
+ * User Authentication Screen (Login.jsx)
  */
 export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigateToForgot }) {
   const [email, setEmail] = useState("");
@@ -65,12 +64,11 @@ export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigate
 
   return (
     <div>
-      {/* Header without redundant KusinApp logo */}
-      <div className="text-center mb-7">
-        <h1 className="text-[2rem] font-extrabold text-slate-900 tracking-tight leading-tight">
-          Welcome!
+      <div className="text-center mb-6">
+        <h1 className="text-[1.85rem] font-display font-bold text-[#1C1917] tracking-tight leading-tight">
+          Welcome back
         </h1>
-        <p className="mt-1.5 text-sm text-slate-500 leading-relaxed">
+        <p className="mt-1.5 text-sm text-[#57534E] leading-relaxed">
           Plan delicious homestyle Filipino meals every day
         </p>
       </div>
@@ -78,7 +76,7 @@ export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigate
       {errorAlert && (
         <div
           role="alert"
-          className="px-4 py-3 mb-4 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold text-center leading-relaxed"
+          className="px-4 py-3 mb-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold text-center leading-relaxed"
         >
           {errorAlert}
         </div>
@@ -88,16 +86,15 @@ export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigate
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="login-email"
-            className="text-xs font-extrabold tracking-wider uppercase text-slate-900"
+            className="text-xs font-bold text-[#1C1917]"
           >
-            Email Address
+            Email address
           </label>
           <input
             id="login-email"
             type="email"
-            className="w-full h-12 py-3.5 px-4 bg-slate-50/80 focus:bg-white border border-slate-200 rounded-2xl text-[0.95rem] text-slate-900 placeholder:text-slate-400 outline-none hover:border-slate-300 focus:border-amber-500 focus:shadow-amber-ring transition-all disabled:opacity-60"
-            style={{ minHeight: "50px" }}
-            placeholder="Enter your email address"
+            className="w-full h-12 py-3 px-4 bg-[#FAF7F2] focus:bg-white border border-[#EAE4D8] rounded-xl text-[0.95rem] text-[#1C1917] placeholder:text-[#78716C] outline-none hover:border-[#D6CEC0] focus:border-[#F59E0B] focus:shadow-amber-ring transition-[border-color,background-color,box-shadow] disabled:opacity-60"
+            placeholder="juan@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             disabled={isSubmitting}
@@ -108,7 +105,7 @@ export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigate
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="login-password"
-            className="text-xs font-extrabold tracking-wider uppercase text-slate-900"
+            className="text-xs font-bold text-[#1C1917]"
           >
             Password
           </label>
@@ -123,10 +120,10 @@ export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigate
         </div>
 
         <div className="flex justify-between items-center mt-0.5 mb-1">
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer select-none">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#57534E] cursor-pointer select-none">
             <input
               type="checkbox"
-              className="w-4 h-4 accent-amber-500 cursor-pointer rounded"
+              className="w-4 h-4 accent-[#B45309] cursor-pointer rounded"
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
             />
@@ -134,23 +131,22 @@ export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigate
           </label>
           <button
             type="button"
-            className="border-0 bg-transparent p-0 text-xs font-extrabold text-amber-700 hover:underline cursor-pointer"
+            className="border-0 bg-transparent p-0 text-xs font-bold text-[#B45309] hover:underline cursor-pointer"
             onClick={handleOpenForgot}
           >
-            Forgot Password?
+            Forgot password?
           </button>
         </div>
 
         <button
           type="submit"
-          className="w-full h-14 py-3.5 px-6 bg-amber-500 hover:bg-amber-600 rounded-full text-base font-extrabold text-white shadow-[0_8px_20px_-4px_rgba(245,158,11,0.45)] inline-flex items-center justify-center gap-2.5 transition-all disabled:opacity-55 cursor-pointer"
-          style={{ minHeight: "54px" }}
+          className="w-full h-12 py-3 px-6 btn-amber rounded-full text-[0.95rem] font-bold shadow-sm inline-flex items-center justify-center gap-2 disabled:opacity-55 cursor-pointer"
           disabled={isSubmitting}
         >
           {isSubmitting ? (
             <>
               <span
-                className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"
+                className="w-4 h-4 border-2 border-[#1C1917]/30 border-t-[#1C1917] rounded-full animate-spin"
                 aria-hidden="true"
               />
               <span>Signing in...</span>
@@ -158,22 +154,21 @@ export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigate
           ) : (
             <>
               <span>Log In</span>
-              <span className="text-lg leading-none">→</span>
+              <span aria-hidden="true">→</span>
             </>
           )}
         </button>
       </form>
 
-      <div className="flex items-center my-6 text-center before:flex-1 before:border-b before:border-slate-200 after:flex-1 after:border-b after:border-slate-200">
-        <span className="px-4 text-[11px] text-slate-400 font-extrabold uppercase tracking-widest">
-          Or Continue With
+      <div className="flex items-center my-5 text-center before:flex-1 before:border-b before:border-[#EAE4D8] after:flex-1 after:border-b after:border-[#EAE4D8]">
+        <span className="px-3 text-xs text-[#57534E] font-semibold">
+          or continue with
         </span>
       </div>
 
       <button
         type="button"
-        className="w-full h-14 py-3.5 px-6 bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 hover:border-slate-300 rounded-full text-[0.95rem] font-extrabold flex items-center justify-center gap-3 transition-all disabled:opacity-55 cursor-pointer"
-        style={{ minHeight: "54px" }}
+        className="w-full h-12 py-3 px-6 bg-white hover:bg-[#FAF7F2] text-[#1C1917] border border-[#D6CEC0] hover:border-[#1C1917] rounded-full text-sm font-bold flex items-center justify-center gap-3 press-scale disabled:opacity-55 cursor-pointer"
         onClick={handleGoogleSignIn}
         disabled={isSubmitting}
       >
@@ -187,11 +182,11 @@ export default function Login({ onLoginSuccess, onNavigateToRegister, onNavigate
       </button>
 
       {typeof onNavigateToRegister === "function" && (
-        <p className="flex items-center justify-center gap-1.5 mt-6 text-xs font-medium text-slate-500">
+        <p className="flex items-center justify-center gap-1.5 mt-5 text-xs font-medium text-[#57534E]">
           Don&apos;t have an account?
           <button
             type="button"
-            className="border-0 bg-transparent p-0 font-extrabold text-amber-700 hover:underline cursor-pointer"
+            className="border-0 bg-transparent p-0 font-bold text-[#B45309] hover:underline cursor-pointer"
             onClick={onNavigateToRegister}
           >
             Sign up

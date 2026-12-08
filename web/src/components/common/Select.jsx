@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 /**
- * Accessible custom dropdown styled with Tailwind CSS.
+ * Accessible custom dropdown styled with the KusinApp warm kitchen palette.
  * Keyboard: Enter/Space/ArrowDown opens, ArrowUp/ArrowDown moves,
  * Enter selects, Escape/Tab closes, Home/End jump.
  */
@@ -26,7 +26,6 @@ export default function Select({
   const selectedIndex = options.findIndex((o) => o.value === value);
   const selected = selectedIndex >= 0 ? options[selectedIndex] : null;
 
-  // Close when clicking outside
   useEffect(() => {
     if (!open) return undefined;
     const handlePointerDown = (e) => {
@@ -102,11 +101,10 @@ export default function Select({
         id={baseId}
         ref={triggerRef}
         type="button"
-        style={{ minHeight: "50px" }}
-        className={`w-full h-12 py-3.5 flex items-center justify-between gap-2 px-4 rounded-2xl border text-[0.95rem] text-slate-900 text-left transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
+        className={`w-full h-12 py-3 flex items-center justify-between gap-2 px-4 rounded-xl border text-[0.95rem] text-[#1C1917] text-left transition-[border-color,background-color,box-shadow] duration-150 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
           open
-            ? "bg-white border-amber-500 shadow-amber-ring"
-            : "bg-slate-50/80 border-slate-200 hover:border-slate-300 focus:bg-white focus:border-amber-500 focus:shadow-amber-ring"
+            ? "bg-white border-[#F59E0B] shadow-amber-ring"
+            : "bg-[#FAF7F2] border-[#EAE4D8] hover:border-[#D6CEC0] focus:bg-white focus:border-[#F59E0B] focus:shadow-amber-ring"
         }`}
         role="combobox"
         aria-haspopup="listbox"
@@ -120,12 +118,12 @@ export default function Select({
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={handleKeyDown}
       >
-        <span className={selected ? "text-slate-900" : "text-slate-400"}>
+        <span className={selected ? "text-[#1C1917]" : "text-[#78716C]"}>
           {selected ? selected.label : placeholder}
         </span>
         <svg
           className={`shrink-0 transition-transform duration-200 ${
-            open ? "rotate-180 text-amber-600" : "text-slate-500"
+            open ? "rotate-180 text-[#B45309]" : "text-[#57534E]"
           }`}
           width="18"
           height="18"
@@ -146,7 +144,7 @@ export default function Select({
       {open && (
         <ul
           id={listId}
-          className="absolute z-50 top-[calc(100%+4px)] inset-x-0 m-0 p-1 list-none bg-white border border-slate-300 rounded-xl shadow-pop max-h-60 overflow-y-auto"
+          className="absolute z-50 top-[calc(100%+4px)] inset-x-0 m-0 p-1 list-none bg-white border border-[#D6CEC0] rounded-xl shadow-pop max-h-60 overflow-y-auto motion-panel"
           role="listbox"
           aria-labelledby={ariaLabelledBy}
         >
@@ -159,9 +157,9 @@ export default function Select({
                 id={`${baseId}-opt-${index}`}
                 role="option"
                 aria-selected={isSelected}
-                className={`flex items-center justify-between px-3 py-2 rounded-md text-sm cursor-pointer transition-colors duration-100 ${
-                  isActive ? "bg-amber-50" : "bg-transparent"
-                } ${isSelected ? "font-bold text-amber-700" : "text-slate-900"}`}
+                className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors duration-100 ${
+                  isActive ? "bg-[#FDF8EE]" : "bg-transparent"
+                } ${isSelected ? "font-bold text-[#B45309]" : "text-[#1C1917]"}`}
                 onPointerEnter={() => setActiveIndex(index)}
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={() => commit(index)}
@@ -169,14 +167,14 @@ export default function Select({
                 <span>
                   {option.label}
                   {option.description && (
-                    <span className="block text-xs text-slate-500 font-normal">
+                    <span className="block text-xs text-[#57534E] font-normal">
                       {option.description}
                     </span>
                   )}
                 </span>
                 {isSelected && (
                   <svg
-                    className="text-amber-600 shrink-0"
+                    className="text-[#B45309] shrink-0"
                     width="16"
                     height="16"
                     viewBox="0 0 24 24"

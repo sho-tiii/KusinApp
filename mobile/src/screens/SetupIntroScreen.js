@@ -75,7 +75,7 @@ export default function SetupIntroScreen({ name, onBack, onStart, onLater }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff", overflow: "hidden" },
+  container: { flex: 1, backgroundColor: colors.canvas, overflow: "hidden" },
   topRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -95,18 +95,18 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F4F6FB",
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: "#E8ECF6",
+    borderColor: colors.border,
   },
   iconBox: {
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: "#fff",
+    backgroundColor: colors.surfaceTint,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 14,

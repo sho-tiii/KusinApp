@@ -86,11 +86,14 @@ export async function saveQuickMealSlot(uid, dateKey, slotKey, recipe) {
     await remove(slotRef);
     return;
   }
+  const servings = Math.max(1, Number(recipe.servings) || 2);
   await set(slotRef, {
     recipeId: recipe.id || recipe.title,
     title: recipe.title,
     caloriesPerServing: Number(recipe.caloriesPerServing) || 0,
     estimatedCostPhp: Number(recipe.estimatedCostPhp) || 0,
+    servings,
+    costPerServing: Math.round((Number(recipe.estimatedCostPhp) || 0) / servings),
     region: recipe.region || "",
     mealType: recipe.mealType || "",
     updatedAt: serverTimestamp(),
@@ -110,6 +113,32 @@ export function subscribeMobileSavedRecipes(uid, onData) {
     },
     () => {
       onData({});
+    }
+  );
+}
+
+export function subscribeMobileCollections(uid, onData) {
+  if (!uid || !db) {
+    onData([]);
+    return () => {};
+  }
+  const colRef = ref(db, `users/${uid}/collections`);
+  return onValue(
+    colRef,
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onData([]);
+        return;
+      }
+      const list = Object.entries(snapshot.val()).map(([id, item]) => ({
+        id,
+        name: item?.name || "Collection",
+        description: item?.description || "",
+      }));
+      onData(list);
+    },
+    () => {
+      onData([]);
     }
   );
 }

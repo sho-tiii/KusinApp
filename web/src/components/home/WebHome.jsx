@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import RecipeCover from "../recipes/RecipeCover";
+import MobileShowcaseStage from "./MobileShowcaseStage";
 
 const SHORT_DIFFICULTY = {
   beginner: "Easy",
@@ -7,29 +8,39 @@ const SHORT_DIFFICULTY = {
   advanced: "Hard",
 };
 
+const QUICK_CRAVINGS = [
+  { label: "Adobo", preset: { search: "Adobo" } },
+  { label: "Sinigang", preset: { search: "Sinigang" } },
+  { label: "Tipid ≤ ₱65", preset: { budgetTier: "tipid", sortBy: "budget" } },
+  { label: "Mindanao", preset: { region: "Mindanao" } },
+];
+
 function getDishCarouselMeta(dish) {
   const r = (dish?.region || "").toLowerCase();
   const method = (dish?.cookingMethod || "").toLowerCase();
   const title = (dish?.title || "").toLowerCase();
   if (title.includes("adobo")) {
-    return { tag: "MOST LOVED", heritage: "Luzon Heritage", category: "TRADITIONAL RECIPE" };
+    return { tag: "Signature", heritage: "Luzon Heritage", category: "Traditional Braise" };
   }
   if (title.includes("sinigang")) {
-    return { tag: "COMFORT FOOD", heritage: "Sour Broth Classic", category: "REGIONAL SOUP" };
+    return { tag: "Comfort Food", heritage: "Central Luzon", category: "Tamarind Broth" };
+  }
+  if (r.includes("mindanao") || title.includes("kinilaw") || title.includes("pastil")) {
+    return { tag: "Mindanao Pick", heritage: "Mindanao Heritage", category: "Southern Classic" };
   }
   if (r.includes("bicol") || title.includes("bicol") || title.includes("laing")) {
-    return { tag: "SPICY & CREAMY", heritage: "Bicol Region", category: "COCONUT MILK STEW" };
+    return { tag: "Spicy & Creamy", heritage: "Bicol Region", category: "Coconut Milk Stew" };
   }
   if (r.includes("ilocano")) {
-    return { tag: "LUTONG BAHAY", heritage: "Ilocos Heritage", category: "VEGETABLE CLASSIC" };
+    return { tag: "Lutong Bahay", heritage: "Ilocos Heritage", category: "Vegetable Classic" };
   }
   if (method.includes("sabaw")) {
-    return { tag: "FAMILY FAVORITE", heritage: "Home Comfort", category: "HEIRLOOM BROTH" };
+    return { tag: "Family Favorite", heritage: "Home Comfort", category: "Heirloom Broth" };
   }
   return {
-    tag: "FEATURED",
+    tag: "Featured",
     heritage: `${(dish?.region || "Luzon").split(" / ")[0]} Heritage`,
-    category: (dish?.cookingMethod || "FILIPINO CLASSIC").toUpperCase(),
+    category: dish?.cookingMethod || "Filipino Classic",
   };
 }
 
@@ -37,45 +48,40 @@ const MOOD_CARDS = [
   {
     id: "mabilis",
     title: "Mabilis Lutuin",
-    subtitle: "Under 25 mins",
+    subtitle: "30 mins or less",
     preferredRecipeId: "starter-tortang-talong",
-    pillTag: "Oras",
     icon: "clock",
-    preset: { sortBy: "fastest" },
+    preset: { maxTime: "30", sortBy: "fastest" },
   },
   {
     id: "budget",
     title: "Budget-Friendly",
-    subtitle: "Under ₱150",
+    subtitle: "Tipid · Under ₱65/pax",
     preferredRecipeId: "starter-ginisang-monggo",
-    pillTag: "Budget",
     icon: "wallet",
     preset: { sortBy: "budget", budgetTier: "tipid" },
   },
   {
     id: "comfort",
     title: "Lutong Bahay",
-    subtitle: "Pure Comfort",
+    subtitle: "Warm Sabaw & Comfort",
     preferredRecipeId: "starter-chicken-tinola",
-    pillTag: "Craving",
     icon: "home",
     preset: { cookingMethod: "Sabaw / Soup" },
   },
   {
     id: "healthy",
     title: "Healthy Choices",
-    subtitle: "Light and Nutrient",
+    subtitle: "Light & Nutritious",
     preferredRecipeId: "starter-pinakbet-ilocano",
-    pillTag: "Craving",
     icon: "leaf",
     preset: { maxCalories: "350" },
   },
   {
     id: "pamilya",
     title: "Pang Pamilya",
-    subtitle: "Feast and Sharing",
+    subtitle: "Feast & Sharing",
     preferredRecipeId: "starter-beef-nilaga",
-    pillTag: "Kasalo",
     icon: "users",
     preset: { mealType: "Dinner" },
   },
@@ -86,8 +92,8 @@ const ARCHIPELAGO_DATA = {
     {
       key: "tagalog",
       label: "Tagalog",
-      badge: "HOME COOKING",
-      eyebrow: "SOUTHERN LUZON · TAGALOG",
+      badge: "Home Cooking",
+      location: "Southern Luzon · Tagalog",
       title: "Taste of Tagalog & Southern Luzon",
       description:
         "Rich soy-vinegar braises, comforting tamarind broths, and hearty slow-simmered ulam crafted around everyday family tables.",
@@ -95,14 +101,18 @@ const ARCHIPELAGO_DATA = {
       signatureDesc:
         "Savory garlic-braised chicken simmered in cane vinegar, soy sauce, bay leaves, and silky coconut milk.",
       signatureRecipeId: "starter-chicken-adobo-gata",
-      alsoDiscover: ["Sinigang na Bangus", "Hearty Beef Nilaga", "Lumpiang Sariwa"],
+      alsoDiscover: [
+        { label: "Sinigang na Bangus", id: "starter-sinigang-na-bangus" },
+        { label: "Hearty Beef Nilaga", id: "starter-beef-nilaga" },
+        { label: "Ginger Chicken Arroz Caldo", id: "starter-arroz-caldo" },
+      ],
       filterRegion: "Tagalog / Southern Luzon",
     },
     {
       key: "ilocos",
       label: "Ilocos",
-      badge: "NORTHERN HERITAGE",
-      eyebrow: "NORTHERN LUZON · ILOCOS",
+      badge: "Northern Heritage",
+      location: "Northern Luzon · Ilocos",
       title: "Taste of Ilocos & the North",
       description:
         "Sun-ripened garden vegetables, crisp grilled fish, and bold umami seasonings perfected along the rugged northern coast.",
@@ -110,14 +120,18 @@ const ARCHIPELAGO_DATA = {
       signatureDesc:
         "Ampalaya, kalabasa, sitaw, and okra simmered gently in fresh tomatoes, ginger, and savory aromatics.",
       signatureRecipeId: "starter-pinakbet-ilocano",
-      alsoDiscover: ["Pan-Seared Daing na Bangus", "Tortang Talong", "Ginisang Sayote"],
+      alsoDiscover: [
+        { label: "Ginisang Monggo", id: "starter-ginisang-monggo" },
+        { label: "Tortang Talong", id: "starter-tortang-talong" },
+        { label: "Ginisang Sayote", id: "starter-ginisang-sayote-tofu" },
+      ],
       filterRegion: "Ilocano / Northern Luzon",
     },
     {
       key: "bicol",
       label: "Bicol",
-      badge: "GATA & SILI",
-      eyebrow: "BICOL PENINSULA · LUZON",
+      badge: "Gata & Sili",
+      location: "Bicol Peninsula · Luzon",
       title: "Taste of Bicolandia",
       description:
         "Velvety coconut cream infused with fragrant ginger, lemongrass, and bright bird's eye chili heat in every spoonful.",
@@ -125,57 +139,69 @@ const ARCHIPELAGO_DATA = {
       signatureDesc:
         "Slow-simmered dried taro leaves steeped in pure coconut milk, aromatics, and gentle chili warmth.",
       signatureRecipeId: "starter-laing-sa-gata",
-      alsoDiscover: ["Light Chicken & Sitaw Bicol Express", "Ginataang Gulay", "Siling Labuyo Dishes"],
+      alsoDiscover: [
+        { label: "Light Chicken Bicol Express", id: "starter-bicol-express-light" },
+        { label: "Chicken Adobo sa Gata", id: "starter-chicken-adobo-gata" },
+      ],
       filterRegion: "Bicolano",
     },
     {
       key: "central",
       label: "Central Luzon",
-      badge: "CULINARY HEARTLAND",
-      eyebrow: "CENTRAL LUZON · PAMPANGA & BULACAN",
+      badge: "Culinary Heartland",
+      location: "Central Luzon · Pampanga & Bulacan",
       title: "Taste of Central Luzon",
       description:
-        "Warm rice porridges, Friday monggo classics, and backyard grilled fish loved across Pampanga, Bulacan, and Nueva Ecija.",
-      signatureTitle: "Ginisang Monggo with Tinapa",
+        "Bright tamarind broths, vinegar-marinated bangus, and backyard grilled fish loved across Pampanga, Bulacan, and Pangasinan.",
+      signatureTitle: "Sinigang na Bangus sa Sampalok",
       signatureDesc:
-        "Creamy sautéed mung beans enriched with flaky smoked fish, tender ampalaya, and malunggay leaves.",
-      signatureRecipeId: "starter-ginisang-monggo",
-      alsoDiscover: ["Ginger Chicken Arroz Caldo", "Stuffed Inihaw na Tilapia", "Lumpiang Sariwa"],
+        "Tender milkfish belly simmered in natural tamarind broth with kangkong, radish, sitaw, and okra.",
+      signatureRecipeId: "starter-sinigang-na-bangus",
+      alsoDiscover: [
+        { label: "Daing na Bangus", id: "starter-daing-na-bangus" },
+        { label: "Stuffed Inihaw na Tilapia", id: "starter-inihaw-na-tilapia" },
+      ],
       filterRegion: "Central Luzon",
     },
   ],
   VISAYAS: [
     {
       key: "visayan-classics",
-      label: "Cebu & Iloilo",
-      badge: "ISLAND FLAVORS",
-      eyebrow: "CENTRAL & WESTERN VISAYAS",
+      label: "Cebu & Bohol",
+      badge: "Island Flavors",
+      location: "Central & Western Visayas",
       title: "Taste of Visayan Coastal Kitchens",
       description:
-        "Bright calamansi-kissed salads, fresh market harvests, and comforting tablea breakfast classics from Cebu, Iloilo, and Negros.",
+        "Bright calamansi-kissed salads, fresh ubod wraps, and vibrant market harvests from Cebu, Bohol, Iloilo, and Negros.",
       signatureTitle: "Ensaladang Talong at Mangga",
       signatureDesc:
         "Smoky charred eggplant tossed with crisp green mango, ripe tomatoes, red onions, and bright calamansi.",
       signatureRecipeId: "starter-ensaladang-talong",
-      alsoDiscover: ["Tablea Oatmeal Champorado", "Inihaw na Isda", "Sinigang na Bangus"],
+      alsoDiscover: [
+        { label: "Lumpiang Sariwa", id: "starter-lumpiang-sariwa" },
+        { label: "Tablea Oatmeal Champorado", id: "starter-oatmeal-champorado" },
+      ],
       filterRegion: "Visayan",
     },
   ],
   MINDANAO: [
     {
       key: "mindanao-flavors",
-      label: "Davao & Zamboanga",
-      badge: "SPICE & COCONUT",
-      eyebrow: "SOUTHERN PHILIPPINES · MINDANAO",
-      title: "Taste of Mindanao's Spice Trails",
+      label: "Northern Mindanao & Maguindanao",
+      badge: "Southern Heritage",
+      location: "Southern Philippines · Mindanao",
+      title: "Taste of Mindanao's Coastal & Spice Trails",
       description:
-        "Char-grilled freshwater fish, fragrant ginger-lemongrass broths, and tropical coconut dishes rooted in Mindanao heritage.",
-      signatureTitle: "Stuffed Inihaw na Tilapia",
+        "Bright citrus-cured kinilaw, fragrant banana-leaf-wrapped chicken pastil, and halal-friendly dishes rooted in Mindanao's diverse culinary heritage.",
+      signatureTitle: "Northern Mindanao Kinilaw na Tanigue",
       signatureDesc:
-        "Whole tilapia stuffed with ripe tomatoes, ginger, and onions, grilled over glowing coals with fresh ensalada.",
-      signatureRecipeId: "starter-inihaw-na-tilapia",
-      alsoDiscover: ["Chicken Tinola sa Luya", "Chicken Adobo sa Gata", "Sinigang na Bangus"],
-      filterRegion: "All",
+        "Fresh fish cubes cured in natural sukang tuba, calamansi, ginger, red shallots, cucumber, and siling labuyo.",
+      signatureRecipeId: "starter-kinilaw-mindanao",
+      alsoDiscover: [
+        { label: "Maguindanao Chicken Pastil", id: "starter-chicken-pastil" },
+        { label: "Stuffed Inihaw na Tilapia", id: "starter-inihaw-na-tilapia" },
+      ],
+      filterRegion: "Mindanao",
     },
   ],
 };
@@ -190,6 +216,7 @@ function MoodIcon({ type }) {
     strokeWidth: "2.2",
     strokeLinecap: "round",
     strokeLinejoin: "round",
+    "aria-hidden": "true",
   };
   if (type === "clock") {
     return (
@@ -234,7 +261,9 @@ function MoodIcon({ type }) {
 }
 
 /**
- * 1:1 Figma-faithful KusinApp Web Home (CAMACHO'S GUEST & LOGGED-IN HOME).
+ * KusinApp Web Home — 1:1 Figma structure upgraded with warm espresso/sand tokens,
+ * clean CTA hierarchy, swipeable coverflow (center-only CTA, zero fake ratings),
+ * authentic Mindanao heritage, and Stageshow interactive dual-phone preview.
  */
 export default function WebHome({
   recipes = [],
@@ -246,21 +275,36 @@ export default function WebHome({
   const [activeSlide, setActiveSlide] = useState(0);
   const [islandGroup, setIslandGroup] = useState("LUZON");
   const [subRegionKey, setSubRegionKey] = useState("tagalog");
-  const [activePiliTag, setActivePiliTag] = useState("");
+  const pointerStartXRef = useRef(null);
 
   const recipeById = useMemo(
     () => Object.fromEntries(recipes.map((r) => [r.id, r])),
     [recipes]
   );
 
-  // Pick 5 distinct signature Filipino dishes for the 3D coverflow carousel
+  // Resolve signature recipes resiliently (ID -> title match -> region match -> fallback)
+  const resolveRecipe = (id, titleHint = "", regionHint = "") => {
+    if (id && recipeById[id]) return recipeById[id];
+    if (titleHint) {
+      const lowered = titleHint.toLowerCase();
+      const byTitle = recipes.find((r) => (r.title || "").toLowerCase().includes(lowered));
+      if (byTitle) return byTitle;
+    }
+    if (regionHint && regionHint !== "All") {
+      const byRegion = recipes.find((r) => r.region === regionHint);
+      if (byRegion) return byRegion;
+    }
+    return recipes[0] || null;
+  };
+
+  // Pick 5 distinct signature Filipino dishes spanning Luzon, Visayas, and Mindanao
   const featuredSlides = useMemo(() => {
     const preferredIds = [
       "starter-chicken-adobo-gata",
       "starter-sinigang-na-bangus",
+      "starter-kinilaw-mindanao",
       "starter-pinakbet-ilocano",
       "starter-chicken-tinola",
-      "starter-bicol-express-light",
     ];
     const picked = preferredIds.map((id) => recipeById[id]).filter(Boolean);
     const remaining = recipes.filter((r) => !picked.some((p) => p.id === r.id));
@@ -271,10 +315,12 @@ export default function WebHome({
   const currentIdx = ((activeSlide % safeSlideCount) + safeSlideCount) % safeSlideCount;
 
   const subRegions = ARCHIPELAGO_DATA[islandGroup] || ARCHIPELAGO_DATA.LUZON;
-  const activeRegion =
-    subRegions.find((sr) => sr.key === subRegionKey) || subRegions[0];
-  const activeRegionRecipe =
-    recipeById[activeRegion?.signatureRecipeId] || recipes[0] || null;
+  const activeRegion = subRegions.find((sr) => sr.key === subRegionKey) || subRegions[0];
+  const activeRegionRecipe = resolveRecipe(
+    activeRegion?.signatureRecipeId,
+    activeRegion?.signatureTitle,
+    activeRegion?.filterRegion
+  );
 
   const handleIslandChange = (group) => {
     setIslandGroup(group);
@@ -294,15 +340,36 @@ export default function WebHome({
     return diff;
   };
 
+  const handleCarouselPointerDown = (e) => {
+    pointerStartXRef.current = e.clientX;
+  };
+
+  const handleCarouselPointerUp = (e) => {
+    if (pointerStartXRef.current === null) return;
+    const delta = e.clientX - pointerStartXRef.current;
+    pointerStartXRef.current = null;
+    if (Math.abs(delta) >= 42) {
+      setActiveSlide((i) => (delta < 0 ? i + 1 : i - 1));
+    }
+  };
+
+  const handleCarouselKeyDown = (e) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setActiveSlide((i) => i - 1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setActiveSlide((i) => i + 1);
+    }
+  };
+
   return (
     <div className="w-full">
-      {/* ================================================================= */}
-      {/* 1. CENTERED HERO SECTION (1:1 Figma Warm Cream Canvas)            */}
-      {/* ================================================================= */}
+      {/* 1. CENTERED HERO SECTION */}
       <section className="max-w-[920px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-12 text-center">
-        <h1 className="text-[36px] sm:text-[52px] font-extrabold text-[#111827] tracking-[-0.03em] leading-[1.12]">
+        <h1 className="text-[36px] sm:text-[54px] font-display font-bold text-[#1C1917] tracking-[-0.03em] leading-[1.08]">
           What&apos;s Cooking in Your{" "}
-          <span className="text-[#F59E0B] relative inline-block">
+          <span className="text-[#B45309] relative inline-block">
             Kitchen?
             <svg
               viewBox="0 0 220 14"
@@ -315,28 +382,30 @@ export default function WebHome({
                 stroke="#F59E0B"
                 strokeWidth="3.5"
                 strokeLinecap="round"
-                opacity="0.45"
+                opacity="0.6"
               />
             </svg>
           </span>
         </h1>
 
-        <p className="mt-4 text-sm sm:text-[15.5px] text-[#6B7280] max-w-[540px] mx-auto leading-relaxed">
-          Explore traditional and modern Filipino dishes, discover new favorites, and find
-          something delicious to cook today.
+        <p className="mt-4 text-sm sm:text-base text-[#57534E] max-w-[540px] mx-auto leading-relaxed">
+          Explore traditional and everyday Filipino dishes, filter by budget or health profile, and
+          find something delicious to cook today.
         </p>
 
-        {/* Floating White Pill Search Bar */}
+        {/* Primary Floating Pill Search Bar */}
         <form
           onSubmit={handleHeroSearch}
-          className="mt-7 max-w-[580px] mx-auto flex items-center gap-2 bg-white rounded-full p-1.5 pl-5 border border-[#ECE7DD] shadow-[0_8px_28px_rgba(17,24,39,0.07)] focus-within:border-[#F59E0B] transition-colors"
+          role="search"
+          aria-label="Search Filipino dishes"
+          className="mt-7 max-w-[580px] mx-auto flex items-center gap-2 bg-white rounded-full p-1.5 pl-5 border border-[#EAE4D8] shadow-card focus-within:border-[#F59E0B] focus-within:shadow-amber-ring transition-[border-color,box-shadow]"
         >
           <svg
             width="17"
             height="17"
             viewBox="0 0 24 24"
             fill="none"
-            stroke="#9CA3AF"
+            stroke="#57534E"
             strokeWidth="2.1"
             className="shrink-0"
             aria-hidden="true"
@@ -345,61 +414,75 @@ export default function WebHome({
             <line x1="20" y1="20" x2="16.65" y2="16.65" />
           </svg>
           <input
-            type="text"
+            type="search"
+            aria-label="Search Filipino recipes by dish or ingredient"
             value={heroQuery}
             onChange={(e) => setHeroQuery(e.target.value)}
-            placeholder="Search by recipe, category, or ingredient — try Adobo, Sinigang..."
-            className="flex-1 min-w-0 h-10 bg-transparent text-[13.5px] text-[#111827] placeholder:text-[#9CA3AF] outline-none"
+            placeholder="Search by recipe, region, or ingredient — try Adobo, Kinilaw..."
+            className="flex-1 min-w-0 h-10 bg-transparent text-sm text-[#1C1917] placeholder:text-[#78716C] outline-none"
           />
           <button
             type="submit"
-            className="h-10 px-5 rounded-full bg-[#F59E0B] hover:bg-[#D97706] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+            className="h-10 px-5 rounded-full btn-amber text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
-            Search <span aria-hidden="true">→</span>
+            <span>Search</span>
+            <span aria-hidden="true">→</span>
           </button>
         </form>
 
-        {/* Centered Secondary Amber CTA */}
-        <div className="mt-6">
+        {/* Quiet Quick Craving Pills + Subtle Secondary Browse Action (calm CTA hierarchy) */}
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+          {QUICK_CRAVINGS.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              onClick={() => onExploreCatalog?.(chip.preset)}
+              className="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#FDF8EE] border border-[#EAE4D8] hover:border-[#F59E0B] text-xs font-semibold text-[#57534E] hover:text-[#1C1917] transition-colors cursor-pointer"
+            >
+              {chip.label}
+            </button>
+          ))}
           <button
             type="button"
             onClick={() => onExploreCatalog?.({})}
-            className="h-10 px-6 rounded-full bg-[#F59E0B] hover:bg-[#D97706] text-white text-xs font-bold inline-flex items-center gap-2 shadow-[0_6px_18px_rgba(245,158,11,0.3)] transition-all cursor-pointer"
+            className="px-3.5 py-1.5 rounded-full bg-transparent text-xs font-bold text-[#B45309] hover:underline border-0 cursor-pointer inline-flex items-center gap-1"
           >
-            Browse All Recipes <span aria-hidden="true">→</span>
+            <span>Browse all {recipes.length || 18} recipes</span>
+            <span aria-hidden="true">→</span>
           </button>
         </div>
       </section>
 
-      {/* ================================================================= */}
-      {/* 2. FEATURED FILIPINO RECIPES — 5-CARD 3D COVERFLOW CAROUSEL       */}
-      {/* ================================================================= */}
+      {/* 2. FEATURED FILIPINO RECIPES — 5-CARD 3D COVERFLOW CAROUSEL */}
       <section
         id="featured-recipes"
-        className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-6 pb-14 text-center"
+        className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-4 pb-14 text-center"
       >
-        <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-[0.12em] uppercase text-[#DC2626] mb-1.5">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 2c.5 3.5-2 5.5-2 8.5a4 4 0 0 0 8 0c0-3.5-3-6.5-6-8.5z" />
-          </svg>
-          Featured Recipes
-        </div>
-        <h2 className="text-2xl sm:text-[32px] font-extrabold text-[#111827] tracking-tight">
+        <h2 className="text-2xl sm:text-[34px] font-display font-bold text-[#1C1917] tracking-tight">
           Featured Filipino Recipes
         </h2>
-        <p className="mt-2 text-xs sm:text-[13.5px] text-[#6B7280] max-w-[440px] mx-auto leading-relaxed">
-          Signature heirloom and slow-cooked culinary dishes celebrated across the archipelago.
+        <p className="mt-2 text-sm text-[#57534E] max-w-[460px] mx-auto leading-relaxed">
+          Signature heirloom and everyday dishes celebrated across Luzon, Visayas, and Mindanao.
         </p>
 
-        {/* 3D Coverflow Stage */}
+        {/* Swipeable + Keyboard-navigable 3D Coverflow Stage */}
         {featuredSlides.length > 0 && (
-          <div className="relative mt-9 h-[390px] sm:h-[420px] flex items-center justify-center overflow-hidden">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Featured Filipino recipes"
+            onKeyDown={handleCarouselKeyDown}
+            onPointerDown={handleCarouselPointerDown}
+            onPointerUp={handleCarouselPointerUp}
+            className="relative mt-8 h-[390px] sm:h-[420px] flex items-center justify-center overflow-hidden touch-pan-y rounded-2xl focus-visible:outline-2"
+          >
             {/* Prev Button */}
             <button
               type="button"
               onClick={() => setActiveSlide((i) => i - 1)}
               aria-label="Previous featured recipe"
-              className="absolute left-1 sm:left-8 z-40 w-9 h-9 rounded-full bg-white hover:bg-[#FAF8F4] border border-[#E5E7EB] text-[#4B5563] shadow-sm grid place-items-center cursor-pointer transition-colors"
+              className="absolute left-2 sm:left-8 z-40 w-10 h-10 rounded-full bg-white hover:bg-[#FAF7F2] border border-[#D6CEC0] text-[#1C1917] shadow-sm grid place-items-center cursor-pointer transition-colors press-scale text-lg font-bold"
             >
               ‹
             </button>
@@ -413,27 +496,33 @@ export default function WebHome({
                 const meta = getDishCarouselMeta(dish);
                 const mins =
                   (Number(dish.prepTimeMins) || 0) + (Number(dish.cookTimeMins) || 0);
+                const perServing = Math.max(
+                  15,
+                  Math.round(
+                    (Number(dish.estimatedCostPhp) || 0) / Math.max(1, Number(dish.servings) || 2)
+                  )
+                );
 
                 let transformStyle = "translateX(0%) scale(1)";
                 let zClass = "z-30";
                 let opacityClass = "opacity-100";
 
                 if (offset === -1) {
-                  transformStyle = "translateX(-64%) scale(0.86)";
+                  transformStyle = "translateX(-62%) scale(0.86)";
                   zClass = "z-20";
-                  opacityClass = "opacity-90";
+                  opacityClass = "opacity-85";
                 } else if (offset === 1) {
-                  transformStyle = "translateX(64%) scale(0.86)";
+                  transformStyle = "translateX(62%) scale(0.86)";
                   zClass = "z-20";
-                  opacityClass = "opacity-90";
+                  opacityClass = "opacity-85";
                 } else if (offset === -2) {
-                  transformStyle = "translateX(-115%) scale(0.73)";
+                  transformStyle = "translateX(-112%) scale(0.74)";
                   zClass = "z-10";
-                  opacityClass = "opacity-55 hidden sm:block";
+                  opacityClass = "opacity-50 hidden sm:block";
                 } else if (offset === 2) {
-                  transformStyle = "translateX(115%) scale(0.73)";
+                  transformStyle = "translateX(112%) scale(0.74)";
                   zClass = "z-10";
-                  opacityClass = "opacity-55 hidden sm:block";
+                  opacityClass = "opacity-50 hidden sm:block";
                 } else if (abs > 2) {
                   opacityClass = "opacity-0 pointer-events-none";
                 }
@@ -441,12 +530,16 @@ export default function WebHome({
                 return (
                   <div
                     key={dish.id}
+                    aria-hidden={!isCenter}
                     onClick={() => (isCenter ? onOpenRecipe?.(dish) : setActiveSlide(idx))}
-                    style={{ transform: transformStyle }}
-                    className={`absolute w-[275px] sm:w-[305px] h-[370px] sm:h-[395px] rounded-[20px] overflow-hidden transition-all duration-500 ease-out cursor-pointer ${zClass} ${opacityClass} ${
+                    style={{
+                      transform: transformStyle,
+                      transitionTimingFunction: "cubic-bezier(0.23, 1, 0.32, 1)",
+                    }}
+                    className={`absolute w-[258px] sm:w-[306px] h-[368px] sm:h-[396px] rounded-[20px] overflow-hidden transition-[transform,opacity] duration-300 cursor-pointer ${zClass} ${opacityClass} ${
                       isCenter
-                        ? "shadow-[0_24px_48px_rgba(17,24,39,0.28)] ring-1 ring-black/10"
-                        : "shadow-[0_14px_28px_rgba(17,24,39,0.16)]"
+                        ? "shadow-[0_24px_48px_rgba(28,25,23,0.26)] ring-1 ring-black/10"
+                        : "shadow-[0_14px_28px_rgba(28,25,23,0.14)]"
                     }`}
                   >
                     <RecipeCover
@@ -454,61 +547,51 @@ export default function WebHome({
                       className="w-full h-full"
                       roundedClass="rounded-none"
                       scrim="strong"
+                      priority={isCenter}
                     >
-                      {/* Top pills */}
                       <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center gap-1.5">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#F59E0B] text-[9.5px] font-extrabold uppercase tracking-wider text-white">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#F59E0B] text-[10.5px] font-bold text-[#1C1917]">
                           {meta.tag}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-white/95 text-[10px] font-semibold text-[#1F2937]">
+                        <span className="px-2.5 py-0.5 rounded-full bg-white/95 text-[10.5px] font-semibold text-[#1C1917]">
                           {meta.heritage}
                         </span>
                       </div>
 
-                      {/* Bottom dark overlay content */}
                       <div className="absolute bottom-4 left-4 right-4 text-left">
-                        <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#FBBF24]">
-                          {meta.category} • Difficulty:{" "}
-                          {SHORT_DIFFICULTY[dish.difficulty] || "Easy"}
+                        <div className="text-[11px] font-semibold text-[#FDE68A]">
+                          {meta.category} · {SHORT_DIFFICULTY[dish.difficulty] || "Easy"}
                         </div>
-                        <h3 className="mt-1 text-[19px] font-extrabold text-white leading-tight line-clamp-2">
+                        <h3 className="mt-1 text-[20px] font-display font-bold text-white leading-tight line-clamp-2">
                           {dish.title}
                         </h3>
 
-                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                          <span className="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-[10.5px] font-semibold text-white">
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 tabular-nums">
+                          <span className="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-[11px] font-semibold text-white">
                             {mins} mins
                           </span>
-                          <span className="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-[10.5px] font-semibold text-white">
+                          <span className="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-[11px] font-semibold text-white">
                             {dish.caloriesPerServing} kcal
                           </span>
-                          <span className="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-[10.5px] font-semibold text-white">
-                            <span className="text-[#F59E0B]">★</span> 4.9
+                          <span className="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-[11px] font-semibold text-[#FDE68A]">
+                            ₱{perServing}/pax
                           </span>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenRecipe?.(dish);
-                          }}
-                          className="mt-3.5 w-full h-9 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          View Full Recipe
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.3"
+                        {/* Center-only primary CTA (eliminates 5x button clutter) */}
+                        {isCenter && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenRecipe?.(dish);
+                            }}
+                            className="mt-3.5 w-full h-10 rounded-full btn-amber text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                           >
-                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                            <polyline points="15 3 21 3 21 9" />
-                            <line x1="10" y1="14" x2="21" y2="3" />
-                          </svg>
-                        </button>
+                            <span>View Full Recipe</span>
+                            <span aria-hidden="true">→</span>
+                          </button>
+                        )}
                       </div>
                     </RecipeCover>
                   </div>
@@ -521,138 +604,101 @@ export default function WebHome({
               type="button"
               onClick={() => setActiveSlide((i) => i + 1)}
               aria-label="Next featured recipe"
-              className="absolute right-1 sm:right-8 z-40 w-9 h-9 rounded-full bg-white hover:bg-[#FAF8F4] border border-[#E5E7EB] text-[#4B5563] shadow-sm grid place-items-center cursor-pointer transition-colors"
+              className="absolute right-2 sm:right-8 z-40 w-10 h-10 rounded-full bg-white hover:bg-[#FAF7F2] border border-[#D6CEC0] text-[#1C1917] shadow-sm grid place-items-center cursor-pointer transition-colors press-scale text-lg font-bold"
             >
               ›
             </button>
           </div>
         )}
 
-        {/* Carousel Dot Pagination */}
-        <div className="mt-4 flex items-center justify-center gap-1.5">
+        {/* Accessible Carousel Dot Pagination (generous 28x28 clickable target) */}
+        <div className="mt-3 flex items-center justify-center gap-1" role="tablist" aria-label="Choose featured recipe">
           {featuredSlides.map((dish, idx) => {
             const active = idx === currentIdx;
             return (
               <button
                 key={dish.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 aria-label={`Show ${dish.title}`}
                 onClick={() => setActiveSlide(idx)}
-                className={`h-1.5 rounded-full transition-all cursor-pointer border-0 p-0 ${
-                  active ? "w-6 bg-[#F59E0B]" : "w-1.5 bg-[#D6D3CD] hover:bg-[#F59E0B]/60"
-                }`}
-              />
+                className="h-7 px-1.5 inline-flex items-center justify-center bg-transparent border-0 cursor-pointer"
+              >
+                <span
+                  className={`h-2 rounded-full transition-[width,background-color] duration-200 ${
+                    active ? "w-6 bg-[#F59E0B]" : "w-2 bg-[#D6CEC0] hover:bg-[#B45309]/60"
+                  }`}
+                />
+              </button>
             );
           })}
         </div>
 
-        {/* 3-Column Mini Trust Strip (1:1 Figma) */}
-        <div className="mt-8 max-w-[680px] mx-auto grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#EAE5DC]">
+        {/* 3-Column Trust Strip (accurate icons & crisp contrast) */}
+        <div className="mt-7 max-w-[700px] mx-auto grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#EAE4D8]">
           {[
-            ["AUTHENTIC FLAVORS", "Recipes from every region"],
-            ["TIME-TESTED", "Generations of goodness"],
-            ["MADE FOR SHARING", "Food brings us together"],
+            ["Authentic Flavors", "Luzon, Visayas & Mindanao"],
+            ["Time-Tested", "Practical everyday steps"],
+            ["Made for Sharing", "Scalable family portions"],
           ].map(([heading, sub], i) => (
             <div key={heading} className="py-3 sm:py-1 px-4 flex flex-col items-center">
-              <div className="w-7 h-7 rounded-full bg-[#FEF3E2] text-[#F59E0B] grid place-items-center mb-2">
+              <div
+                aria-hidden="true"
+                className="w-8 h-8 rounded-full bg-[#FEF3C7] text-[#B45309] grid place-items-center mb-2"
+              >
                 {i === 0 ? (
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 8v4l2.5 2.5" />
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
                   </svg>
                 ) : i === 1 ? (
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <path d="M12 2l2.4 7.4h7.6l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6z" />
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15 14" />
                   </svg>
                 ) : (
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z" />
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                   </svg>
                 )}
               </div>
-              <div className="text-[10px] font-extrabold tracking-wider uppercase text-[#1F2937]">
-                {heading}
-              </div>
-              <div className="text-[11px] text-[#9CA3AF] mt-0.5">{sub}</div>
+              <div className="text-xs font-bold text-[#1C1917]">{heading}</div>
+              <div className="text-xs text-[#57534E] mt-0.5">{sub}</div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* ================================================================= */}
-      {/* 3. ANONG ULAM TODAY? (Full-Bleed Soft White Band + 5 Mood Cards)  */}
-      {/* ================================================================= */}
+      {/* 3. ANONG ULAM TODAY? (Soft White Band + 5 Mood Cards) */}
       <section
         id="anong-ulam"
-        className="w-full bg-[#FFFEFB] border-y border-[#F0ECE4] py-16 px-4 sm:px-6 relative overflow-hidden"
+        className="w-full bg-white border-y border-[#EAE4D8] py-16 px-4 sm:px-6 relative overflow-hidden"
       >
-        {/* Subtle decorative corner line-art citrus watermark matching Figma */}
-        <svg
-          width="110"
-          height="110"
-          viewBox="0 0 100 100"
-          fill="none"
-          stroke="#E5DEC9"
-          strokeWidth="1.4"
-          className="hidden lg:block absolute top-8 left-4 opacity-50 pointer-events-none"
-          aria-hidden="true"
-        >
-          <circle cx="50" cy="50" r="42" />
-          <circle cx="50" cy="50" r="35" />
-          <line x1="50" y1="15" x2="50" y2="85" />
-          <line x1="15" y1="50" x2="85" y2="50" />
-          <line x1="25" y1="25" x2="75" y2="75" />
-          <line x1="75" y1="25" x2="25" y2="75" />
-        </svg>
-
         <div className="max-w-[1060px] mx-auto text-center relative">
-          <div className="text-[10.5px] font-extrabold tracking-[0.12em] uppercase text-[#DC2626] mb-1.5">
-            Inspirasyon sa Araw-Araw
-          </div>
-          <h2 className="text-2xl sm:text-[34px] font-extrabold text-[#111827] tracking-tight">
+          <p className="text-xs font-semibold text-[#B45309] mb-1">
+            Inspirasyon sa araw-araw
+          </p>
+          <h2 className="text-2xl sm:text-[34px] font-display font-bold text-[#1C1917] tracking-tight">
             Anong Ulam Today?
           </h2>
-          <p className="mt-2 text-xs sm:text-[13.5px] text-[#6B7280]">
-            Not sure what to cook? Find something that fits your time, budget, or craving.
+          <p className="mt-2 text-sm text-[#57534E]">
+            Not sure what to cook? Pick a card that fits your time, budget, or craving.
           </p>
 
-          {/* PILI AYON SA: inline pill strip */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <span className="text-[10px] font-bold tracking-wider uppercase text-[#9CA3AF] mr-1">
-              Pili ayon sa:
-            </span>
-            {["Oras", "Budget", "Craving", "Kasalo"].map((tag) => {
-              const active = activePiliTag === tag;
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => setActivePiliTag((prev) => (prev === tag ? "" : tag))}
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
-                    active
-                      ? "bg-[#FEF3C7] border-[#F59E0B] text-[#B45309]"
-                      : "bg-[#FAF8F4] border-[#ECE7DD] text-[#4B5563] hover:border-[#F59E0B]"
-                  }`}
-                >
-                  {tag}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 5 Tall Portrait Photo Cards */}
+          {/* 5 Tall Portrait Photo Cards (no dimming strip) */}
           <div className="mt-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             {MOOD_CARDS.map((card) => {
-              const matchedRecipe = recipeById[card.preferredRecipeId] || recipes[0];
-              const dimmed = activePiliTag && card.pillTag !== activePiliTag;
+              const matchedRecipe = resolveRecipe(card.preferredRecipeId);
               return (
                 <button
                   key={card.id}
                   type="button"
                   onClick={() => onExploreCatalog?.(card.preset)}
-                  className={`group relative h-[255px] sm:h-[275px] rounded-[18px] overflow-hidden text-left transition-all duration-300 cursor-pointer border-0 p-0 shadow-[0_6px_20px_rgba(17,24,39,0.08)] hover:-translate-y-1 ${
-                    dimmed ? "opacity-45" : "opacity-100"
-                  }`}
+                  className="group relative h-[255px] sm:h-[275px] rounded-[20px] overflow-hidden text-left hover-card cursor-pointer border-0 p-0 shadow-sm"
                 >
                   <RecipeCover
                     recipe={matchedRecipe}
@@ -662,13 +708,13 @@ export default function WebHome({
                     imgClassName="group-hover:scale-105"
                   >
                     <div className="absolute bottom-4 left-4 right-4">
-                      <span className="w-8 h-8 rounded-full bg-[#F59E0B] text-white grid place-items-center mb-2.5 shadow-sm">
+                      <span className="w-8 h-8 rounded-full bg-[#F59E0B] text-[#1C1917] grid place-items-center mb-2.5 shadow-sm">
                         <MoodIcon type={card.icon} />
                       </span>
-                      <div className="text-[14.5px] font-extrabold text-white leading-tight">
+                      <div className="text-[15px] font-display font-bold text-white leading-tight">
                         {card.title}
                       </div>
-                      <div className="text-[11px] text-white/80 mt-0.5">{card.subtitle}</div>
+                      <div className="text-xs text-white/90 mt-0.5">{card.subtitle}</div>
                     </div>
                   </RecipeCover>
                 </button>
@@ -678,39 +724,40 @@ export default function WebHome({
         </div>
       </section>
 
-      {/* ================================================================= */}
       {/* 4. FLAVORS ACROSS THE PHILIPPINES (Regional Archipelago Explorer) */}
-      {/* ================================================================= */}
       <section
         id="regional-explorer"
         className="max-w-[1040px] mx-auto px-4 sm:px-6 py-16 text-center"
       >
-        <div className="text-[10.5px] font-extrabold tracking-[0.12em] uppercase text-[#DC2626] mb-1.5">
-          Explore the Archipelago
-        </div>
-        <h2 className="text-2xl sm:text-[34px] font-extrabold text-[#111827] tracking-tight">
+        <h2 className="text-2xl sm:text-[34px] font-display font-bold text-[#1C1917] tracking-tight">
           Flavors Across the Philippines
         </h2>
-        <p className="mt-2 text-xs sm:text-[13.5px] text-[#6B7280] max-w-[480px] mx-auto">
-          Discover iconic dishes and regional food traditions, one destination at a time.
+        <p className="mt-2 text-sm text-[#57534E] max-w-[480px] mx-auto">
+          Discover iconic dishes and regional food traditions from Luzon, Visayas, and Mindanao.
         </p>
 
-        {/* LUZON | VISAYAS | MINDANAO underline tabs */}
-        <div className="mt-6 flex items-center justify-center gap-7 border-b border-[#EAE5DC] max-w-[340px] mx-auto">
+        {/* LUZON | VISAYAS | MINDANAO accessible underline tabs */}
+        <div
+          role="tablist"
+          aria-label="Philippine island groups"
+          className="mt-6 flex items-center justify-center gap-7 border-b border-[#EAE4D8] max-w-[360px] mx-auto"
+        >
           {["LUZON", "VISAYAS", "MINDANAO"].map((group) => {
             const active = islandGroup === group;
             return (
               <button
                 key={group}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => handleIslandChange(group)}
-                className={`pb-2.5 text-[11px] font-extrabold tracking-[0.1em] uppercase transition-colors cursor-pointer bg-transparent border-0 border-b-2 -mb-[1px] ${
+                className={`pb-2.5 text-xs font-bold tracking-wide transition-colors cursor-pointer bg-transparent border-0 border-b-2 -mb-[1px] ${
                   active
-                    ? "border-[#111827] text-[#111827]"
-                    : "border-transparent text-[#9CA3AF] hover:text-[#4B5563]"
+                    ? "border-[#1C1917] text-[#1C1917]"
+                    : "border-transparent text-[#57534E] hover:text-[#1C1917]"
                 }`}
               >
-                {group}
+                {group.charAt(0) + group.slice(1).toLowerCase()}
               </button>
             );
           })}
@@ -724,76 +771,96 @@ export default function WebHome({
               <button
                 key={sr.key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSubRegionKey(sr.key)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                   active
-                    ? "bg-[#FFFBF2] border-[#F59E0B] text-[#B45309]"
-                    : "bg-white border-[#ECE7DD] text-[#6B7280] hover:border-[#D1D5DB]"
+                    ? "bg-[#FDF8EE] border-[#F59E0B] text-[#92400E] font-bold"
+                    : "bg-white border-[#EAE4D8] text-[#57534E] hover:border-[#D6CEC0]"
                 }`}
               >
-                {active && <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />}
-                {sr.label}
+                {active && <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" aria-hidden="true" />}
+                <span>{sr.label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Large Single White Feature Card (1:1 Figma) */}
+        {/* Large Feature Card */}
         {activeRegion && (
-          <div className="mt-7 max-w-[920px] mx-auto bg-white border border-[#EFECE6] rounded-[24px] p-5 sm:p-7 shadow-[0_8px_32px_rgba(17,24,39,0.05)] text-left grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-center">
+          <div
+            key={activeRegion.key}
+            className="mt-7 max-w-[920px] mx-auto bg-white border border-[#EAE4D8] rounded-[20px] p-5 sm:p-7 shadow-card text-left grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-center motion-panel"
+          >
             <RecipeCover
               recipe={activeRegionRecipe}
               className="h-[250px] sm:h-[310px]"
-              roundedClass="rounded-[18px]"
+              roundedClass="rounded-[16px]"
               scrim="subtle"
             >
-              <span className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-white/95 text-[10px] font-bold tracking-wider uppercase text-[#1F2937] inline-flex items-center gap-1.5 shadow-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
+              <span className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-white/95 text-[11px] font-bold text-[#1C1917] inline-flex items-center gap-1.5 shadow-sm">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" aria-hidden="true" />
                 {activeRegion.badge}
               </span>
             </RecipeCover>
 
             <div>
-              <div className="text-[10.5px] font-extrabold tracking-[0.1em] uppercase text-[#D97706]">
-                {activeRegion.eyebrow}
+              <div className="text-xs font-semibold text-[#B45309]">
+                {activeRegion.location}
               </div>
-              <h3 className="mt-1.5 text-2xl sm:text-[28px] font-extrabold text-[#111827] tracking-tight leading-tight">
+              <h3 className="mt-1 text-2xl sm:text-[28px] font-display font-bold text-[#1C1917] tracking-tight leading-tight">
                 {activeRegion.title}
               </h3>
-              <p className="mt-2.5 text-[13px] text-[#6B7280] leading-relaxed">
+              <p className="mt-2.5 text-sm text-[#57534E] leading-relaxed">
                 {activeRegion.description}
               </p>
 
-              {/* Cream SIGNATURE DISH box */}
+              {/* Clickable Signature Dish card */}
               <button
                 type="button"
                 onClick={() => activeRegionRecipe && onOpenRecipe?.(activeRegionRecipe)}
-                className="mt-4 w-full text-left rounded-xl bg-[#FDF8EE] hover:bg-[#FCEFD7] border border-[#F3E5C8] p-3.5 flex items-start gap-3 transition-colors cursor-pointer"
+                className="mt-4 w-full text-left rounded-xl bg-[#FDF8EE] hover:bg-[#FEF3C7]/70 border border-[#FDE68A] p-3.5 flex items-start gap-3 transition-colors cursor-pointer"
               >
-                <span className="w-8 h-8 rounded-lg bg-[#FEF3C7] text-[#D97706] grid place-items-center shrink-0 mt-0.5">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <span
+                  aria-hidden="true"
+                  className="w-8 h-8 rounded-lg bg-[#FEF3C7] text-[#B45309] grid place-items-center shrink-0 mt-0.5"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
                     <path d="M3 11h18M5 11v2a7 7 0 0 0 14 0v-2M9 21h6" />
                   </svg>
                 </span>
                 <div>
-                  <div className="text-[9.5px] font-extrabold tracking-wider uppercase text-[#D97706]">
-                    Signature Dish
-                  </div>
-                  <div className="text-xs font-extrabold text-[#111827] mt-0.5">
+                  <div className="text-[11px] font-bold text-[#B45309]">Signature dish</div>
+                  <div className="text-sm font-display font-bold text-[#1C1917] mt-0.5">
                     {activeRegion.signatureTitle}
                   </div>
-                  <p className="text-[11.5px] text-[#6B7280] mt-0.5 leading-snug">
+                  <p className="text-xs text-[#57534E] mt-0.5 leading-snug m-0">
                     {activeRegion.signatureDesc}
                   </p>
                 </div>
               </button>
 
+              {/* Clickable Also Discover dish links */}
               <div className="mt-4">
-                <div className="text-[9.5px] font-bold tracking-wider uppercase text-[#9CA3AF]">
-                  Also Discover
-                </div>
-                <div className="mt-1 text-xs font-medium text-[#4B5563]">
-                  {activeRegion.alsoDiscover.join(" · ")}
+                <div className="text-xs font-semibold text-[#57534E]">Also discover</div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {activeRegion.alsoDiscover.map((item) => {
+                    const matched = resolveRecipe(item.id, item.label);
+                    return (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={() =>
+                          matched
+                            ? onOpenRecipe?.(matched)
+                            : onExploreCatalog?.({ search: item.label })
+                        }
+                        className="px-2.5 py-1 rounded-full bg-[#FAF7F2] hover:bg-[#FDF8EE] border border-[#EAE4D8] hover:border-[#F59E0B] text-xs font-semibold text-[#1C1917] transition-colors cursor-pointer"
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -806,174 +873,93 @@ export default function WebHome({
                       : { region: activeRegion.filterRegion }
                   )
                 }
-                className="mt-5 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#D97706] hover:text-[#B45309] bg-transparent border-0 p-0 cursor-pointer"
+                className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-[#B45309] hover:underline bg-transparent border-0 p-0 cursor-pointer"
               >
-                Explore {activeRegion.label} Recipes <span aria-hidden="true">→</span>
+                <span>Explore {activeRegion.label} Recipes</span>
+                <span aria-hidden="true">→</span>
               </button>
             </div>
           </div>
         )}
 
         {/* Bottom prompt row */}
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          <span className="text-xs text-[#6B7280]">Ready to explore beyond the regions?</span>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <span className="text-sm text-[#57534E]">Ready to explore beyond the regions?</span>
           <button
             type="button"
             onClick={() => onExploreCatalog?.({})}
-            className="h-9 px-5 rounded-full bg-[#F59E0B] hover:bg-[#D97706] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+            className="h-10 px-5 rounded-full btn-amber text-xs font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
           >
-            Browse All Recipes <span aria-hidden="true">→</span>
+            <span>Browse All Recipes</span>
+            <span aria-hidden="true">→</span>
           </button>
         </div>
       </section>
 
-      {/* ================================================================= */}
-      {/* 5. MOBILE APP PROMO BANNER (1:1 Figma Dual Phone Mockups)         */}
-      {/* ================================================================= */}
+      {/* 5. MOBILE COMPANION PROMO BANNER (Stageshow Dual-Phone Interactive Preview) */}
       <section className="max-w-[1120px] mx-auto px-4 sm:px-6 pb-16">
-        <div className="rounded-[28px] bg-gradient-to-br from-[#FFFDF9] via-[#FFF9EE] to-[#FDF2DC] border border-[#EFE7D7] p-7 sm:p-11 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center overflow-hidden relative">
+        <div className="rounded-[24px] bg-gradient-to-br from-white via-[#FDF8EE] to-[#F7ECDA] border border-[#EAE4D8] p-7 sm:p-11 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center overflow-hidden relative">
           {/* Left Copy */}
           <div>
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FEF3DC] text-[10px] font-extrabold tracking-[0.1em] uppercase text-[#B45309]">
-              <span className="w-3 h-[1.5px] bg-[#F59E0B]" />
-              Take it to the kitchen
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FEF3C7] text-xs font-bold text-[#92400E]">
+              Mobile Companion · Beta
             </span>
 
-            <h2 className="mt-4 text-3xl sm:text-[38px] font-extrabold text-[#111827] tracking-tight leading-[1.12]">
+            <h2 className="mt-4 text-3xl sm:text-[38px] font-display font-bold text-[#1C1917] tracking-tight leading-[1.12]">
               Your Filipino Kitchen,
               <br />
               Right in Your Pocket.
             </h2>
 
-            <p className="mt-3.5 text-sm text-[#6B7280] leading-relaxed max-w-[420px]">
-              Save your favorite recipes, discover what to cook, and follow every recipe from prep
-              to plate—all from your phone.
+            <p className="mt-3.5 text-sm text-[#57534E] leading-relaxed max-w-[430px]">
+              Track daily calories and market budgets, check off ingredients hands-free while
+              cooking, and keep your saved recipes synced between web and phone.
             </p>
 
-            {/* 3 Warm Cream Feature Pills */}
             <div className="mt-5 flex flex-wrap gap-2">
-              {["Save Favorites", "Plan Your Ulam", "Cook Step-by-Step"].map((feat) => (
+              {["Daily Meal Plan", "PHP Budget Tracker", "Synced Collections"].map((feat) => (
                 <span
                   key={feat}
-                  className="px-3 py-1.5 rounded-full bg-[#FFF7E6] border border-[#F3E2BE] text-[11px] font-semibold text-[#78350F]"
+                  className="px-3 py-1.5 rounded-full bg-white border border-[#EAE4D8] text-xs font-semibold text-[#1C1917]"
                 >
                   {feat}
                 </span>
               ))}
             </div>
 
-            {/* Dark Store Badges */}
             <div className="mt-6 flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={onOpenMobileModal}
-                className="h-11 px-5 rounded-xl bg-[#111827] hover:bg-[#1F2937] text-white inline-flex items-center gap-2.5 transition-colors cursor-pointer"
+                className="h-12 px-5 rounded-xl bg-[#1C1917] hover:bg-[#292524] text-white inline-flex items-center gap-2.5 press-scale cursor-pointer"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.09-.52 2.72-1.3z" />
                 </svg>
                 <span className="text-left leading-tight">
-                  <span className="block text-[8.5px] uppercase tracking-wider text-white/70">
-                    Download on the
-                  </span>
-                  <span className="block text-xs font-bold">App Store</span>
+                  <span className="block text-[10px] text-white/75">iOS Companion</span>
+                  <span className="block text-xs font-bold">Preview Beta</span>
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={onOpenMobileModal}
-                className="h-11 px-5 rounded-xl bg-[#111827] hover:bg-[#1F2937] text-white inline-flex items-center gap-2.5 transition-colors cursor-pointer"
+                className="h-12 px-5 rounded-xl bg-[#1C1917] hover:bg-[#292524] text-white inline-flex items-center gap-2.5 press-scale cursor-pointer"
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <polygon points="5 3 19 12 5 21 5 3" />
                 </svg>
                 <span className="text-left leading-tight">
-                  <span className="block text-[8.5px] uppercase tracking-wider text-white/70">
-                    Get it on
-                  </span>
-                  <span className="block text-xs font-bold">Google Play</span>
+                  <span className="block text-[10px] text-white/75">Android Companion</span>
+                  <span className="block text-xs font-bold">Preview Beta</span>
                 </span>
               </button>
             </div>
           </div>
 
-          {/* Right: 2 Overlapping Clean Mobile Phone Mockups (1:1 Figma Visual) */}
-          <div className="relative h-[300px] sm:h-[330px] flex items-center justify-center">
-            <div className="absolute w-64 h-64 rounded-full bg-[#F59E0B]/20 blur-3xl pointer-events-none" />
-            <div className="hidden sm:block absolute left-10 w-10 h-44 rounded-2xl bg-[#F59E0B]" />
-
-            {/* Back Phone (Goals & Preferences) */}
-            <div className="relative translate-x-10 -translate-y-3 w-[170px] sm:w-[185px] h-[285px] rounded-[28px] bg-white border-[5px] border-[#111827] shadow-xl p-3.5 text-left flex flex-col justify-between">
-              <div>
-                <div className="w-12 h-1 bg-[#111827] rounded-full mx-auto mb-3" />
-                <div className="text-[10px] font-extrabold text-[#111827]">
-                  Your goals &amp; preferences
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1">
-                  <span className="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[8.5px] font-bold text-[#B45309]">
-                    Low Sodium
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#F3F4F6] text-[8.5px] font-semibold text-[#4B5563]">
-                    Peanut-free
-                  </span>
-                </div>
-                <div className="mt-3 space-y-2">
-                  <div className="p-2 rounded-lg bg-[#FAF8F4] border border-[#EFECE6]">
-                    <div className="text-[8px] text-[#9CA3AF]">Weekly Food Budget</div>
-                    <div className="text-xs font-extrabold text-[#111827]">₱2,500</div>
-                  </div>
-                  <div className="p-2 rounded-lg bg-[#FAF8F4] border border-[#EFECE6]">
-                    <div className="text-[8px] text-[#9CA3AF]">Daily Calorie Goal</div>
-                    <div className="text-xs font-extrabold text-[#111827]">2,000 kcal</div>
-                  </div>
-                </div>
-              </div>
-              <div className="h-7 rounded-full bg-[#F59E0B] text-white text-[9.5px] font-bold grid place-items-center">
-                Complete Profile →
-              </div>
-            </div>
-
-            {/* Front Phone (KusinApp Mobile Home / Welcome) */}
-            <div className="absolute -translate-x-12 translate-y-3 w-[175px] sm:w-[190px] h-[295px] rounded-[28px] bg-white border-[5px] border-[#111827] shadow-2xl p-4 text-center flex flex-col justify-between">
-              <div>
-                <div className="w-12 h-1 bg-[#111827] rounded-full mx-auto mb-3" />
-                <img
-                  src="/assets/kusinapp-logo-horizontal.png"
-                  alt="KusinApp"
-                  className="h-7 w-auto mx-auto object-contain mb-2"
-                />
-                <div className="text-xs font-extrabold text-[#111827]">Welcome back!</div>
-                <div className="text-[9px] text-[#9CA3AF] mt-0.5">
-                  Plan delicious homestyle Filipino meals every day
-                </div>
-                <div className="mt-3 space-y-2 text-left">
-                  <div className="h-7 rounded-lg bg-[#FAF8F4] border border-[#E5E7EB] px-2.5 flex items-center text-[9px] text-[#9CA3AF]">
-                    juan@kusinapp.ph
-                  </div>
-                  <div className="h-7 rounded-lg bg-[#FAF8F4] border border-[#E5E7EB] px-2.5 flex items-center text-[9px] text-[#9CA3AF]">
-                    ••••••••••
-                  </div>
-                </div>
-                <div className="mt-3 h-7 rounded-full bg-[#F59E0B] text-white text-[10px] font-bold grid place-items-center">
-                  Log In
-                </div>
-                <div className="mt-2.5 flex items-center gap-1.5">
-                  <span className="flex-1 h-px bg-[#E5E7EB]" />
-                  <span className="text-[7px] font-bold uppercase tracking-wider text-[#9CA3AF]">
-                    OR CONTINUE WITH
-                  </span>
-                  <span className="flex-1 h-px bg-[#E5E7EB]" />
-                </div>
-                <div className="mt-2 h-7 rounded-full bg-white border border-[#E5E7EB] text-[9px] font-semibold text-[#374151] grid place-items-center">
-                  Continue with Google
-                </div>
-              </div>
-              <div className="text-[8px] text-[#9CA3AF]">
-                Don&apos;t have an account? <span className="text-[#F59E0B] font-bold">Sign up</span>
-              </div>
-            </div>
-          </div>
+          {/* Right: Stageshow Interactive Dual-Phone Product Preview */}
+          <MobileShowcaseStage recipes={recipes} />
         </div>
       </section>
     </div>

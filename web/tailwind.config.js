@@ -8,7 +8,7 @@ export default {
     extend: {
       fontFamily: {
         sans: [
-          '"Plus Jakarta Sans"',
+          '"DM Sans"',
           "system-ui",
           "-apple-system",
           "BlinkMacSystemFont",
@@ -16,29 +16,40 @@ export default {
           "Roboto",
           "sans-serif",
         ],
+        display: [
+          '"Bricolage Grotesque"',
+          '"DM Sans"',
+          "system-ui",
+          "sans-serif",
+        ],
       },
       colors: {
         cream: {
-          DEFAULT: "#f7f4ee",
-          light: "#faf7f0",
+          DEFAULT: "#faf7f2",
+          light: "#fdf8ee",
+          pill: "#f5efe3",
+        },
+        sand: {
+          border: "#eae4d8",
+          strong: "#d6cec0",
         },
         ink: {
-          DEFAULT: "#101828",
-          muted: "#475467",
-          subtle: "#98a2b3",
+          DEFAULT: "#1c1917",
+          muted: "#57534e",
+          subtle: "#57534e",
         },
         chili: {
-          50: "#fef3f2",
-          100: "#fee4e2",
-          200: "#fecdca",
-          500: "#d92d20",
-          600: "#b42318",
+          50: "#fef2f2",
+          100: "#fee2e2",
+          200: "#fecaca",
+          500: "#dc2626",
+          600: "#b91c1c",
         },
       },
       boxShadow: {
-        card: "0 16px 40px -8px rgba(16, 24, 40, 0.12), 0 4px 14px -2px rgba(16, 24, 40, 0.06)",
-        pop: "0 20px 28px -4px rgba(16, 24, 40, 0.12), 0 8px 10px -4px rgba(16, 24, 40, 0.06)",
-        modal: "0 20px 48px -12px rgba(16, 24, 40, 0.18), 0 8px 16px -4px rgba(16, 24, 40, 0.08)",
+        card: "0 14px 34px -10px rgba(28, 25, 23, 0.1), 0 4px 12px -4px rgba(28, 25, 23, 0.05)",
+        pop: "0 18px 28px -6px rgba(28, 25, 23, 0.12), 0 8px 12px -4px rgba(28, 25, 23, 0.06)",
+        modal: "0 20px 48px -12px rgba(28, 25, 23, 0.18), 0 8px 16px -4px rgba(28, 25, 23, 0.08)",
         "amber-ring": "0 0 0 3px rgba(245, 158, 11, 0.28)",
       },
       keyframes: {
@@ -52,8 +63,8 @@ export default {
         },
       },
       animation: {
-        "fade-in": "fadeIn 0.15s ease-out",
-        "scale-in": "scaleIn 0.18s cubic-bezier(0.16, 1, 0.3, 1)",
+        "fade-in": "fadeIn 150ms cubic-bezier(0.23, 1, 0.32, 1)",
+        "scale-in": "scaleIn 200ms cubic-bezier(0.23, 1, 0.32, 1)",
       },
     },
   },

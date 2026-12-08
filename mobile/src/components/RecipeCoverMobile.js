@@ -8,6 +8,7 @@ const METHOD_BG = {
   "Inihaw / Grilled": "#44403C",
   "Steam / Boiled": "#0F766E",
   "Prito / Pan-Fry": "#C2410C",
+  "Kinilaw / Fresh": "#0E7490",
 };
 
 /**
@@ -18,7 +19,7 @@ export default function RecipeCoverMobile({
   recipe,
   height = 152,
   borderRadius = 16,
-  showBadges = true,
+  showBadges = false,
   children,
 }) {
   const primary = recipe?.imageUrl || "";

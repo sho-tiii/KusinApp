@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { colors, shadow } from "../theme";
-import { Icon, ScalePress, WarmGlow } from "../components/ui";
+import { Icon, SAFE_TOP_PAD, ScalePress, WarmGlow, useReducedMotion } from "../components/ui";
 
 const WORDMARK = require("../../assets/kusinapp-wordmark.png");
 
@@ -35,72 +35,60 @@ const SLIDES = [
   },
 ];
 
-const AUTO_ADVANCE_MS = 3400;
+const AUTO_ADVANCE_MS = 4000;
 
 export default function WelcomeScreen({ onLogin, onSignup }) {
   const { width } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
   const scrollX = useRef(new Animated.Value(0)).current;
   const listRef = useRef(null);
   const [index, setIndex] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [paused, setPaused] = useState(false);
 
-  // Staggered entrance + continuous gentle float on hero illustrations
-  const heroEnter = useRef(new Animated.Value(0)).current;
-  const bottomEnter = useRef(new Animated.Value(0)).current;
-  const floatY = useRef(new Animated.Value(0)).current;
+  const heroEnter = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const bottomEnter = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
 
   useEffect(() => {
-    Animated.parallel([
+    if (reducedMotion) {
+      heroEnter.setValue(1);
+      bottomEnter.setValue(1);
+      return undefined;
+    }
+    const anim = Animated.parallel([
       Animated.timing(heroEnter, {
         toValue: 1,
-        duration: 520,
+        duration: 360,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.sequence([
-        Animated.delay(140),
-        Animated.spring(bottomEnter, {
+        Animated.delay(100),
+        Animated.timing(bottomEnter, {
           toValue: 1,
-          friction: 7,
-          tension: 55,
+          duration: 320,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
       ]),
-    ]).start();
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [heroEnter, bottomEnter, reducedMotion]);
 
-    const floatLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatY, {
-          toValue: -6,
-          duration: 1800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(floatY, {
-          toValue: 6,
-          duration: 1800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    floatLoop.start();
-    return () => floatLoop.stop();
-  }, [heroEnter, bottomEnter, floatY]);
-
-  // Automatic slide switching + pauses while user manually slides
+  // Automatic slide switching — pauses under OS Reduce Motion, manual drag, or Pause toggle
   useEffect(() => {
-    if (dragging) return undefined;
+    if (dragging || paused || reducedMotion) return undefined;
     const t = setTimeout(() => {
       const next = (index + 1) % SLIDES.length;
-      listRef.current?.scrollToOffset({ offset: next * width, animated: true });
+      listRef.current?.scrollToOffset({ offset: next * width, animated: !reducedMotion });
       setIndex(next);
     }, AUTO_ADVANCE_MS);
     return () => clearTimeout(t);
-  }, [index, dragging, width]);
+  }, [index, dragging, paused, reducedMotion, width]);
 
   const jumpToSlide = (targetIdx) => {
-    listRef.current?.scrollToOffset({ offset: targetIdx * width, animated: true });
+    listRef.current?.scrollToOffset({ offset: targetIdx * width, animated: !reducedMotion });
     setIndex(targetIdx);
   };
 
@@ -108,79 +96,62 @@ export default function WelcomeScreen({ onLogin, onSignup }) {
     const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
     const imgScale = scrollX.interpolate({
       inputRange,
-      outputRange: [0.84, 1, 0.84],
-      extrapolate: "clamp",
-    });
-    const imgShift = scrollX.interpolate({
-      inputRange,
-      outputRange: [width * 0.2, 0, -width * 0.2],
+      outputRange: [0.92, 1, 0.92],
       extrapolate: "clamp",
     });
     const fade = scrollX.interpolate({
       inputRange,
-      outputRange: [0.2, 1, 0.2],
-      extrapolate: "clamp",
-    });
-    const titleShift = scrollX.interpolate({
-      inputRange,
-      outputRange: [30, 0, -30],
+      outputRange: [0.25, 1, 0.25],
       extrapolate: "clamp",
     });
 
     return (
       <View style={[styles.slide, { width }]}>
-        <Animated.View
-          style={[
-            styles.titleWrap,
-            { opacity: fade, transform: [{ translateX: titleShift }] },
-          ]}
-        >
+        <Animated.View style={[styles.titleWrap, { opacity: fade }]}>
           {item.title ? (
             <Text style={styles.title}>{item.title}</Text>
           ) : (
             <View style={styles.welcomeRow}>
               <Text style={styles.title}>Welcome to</Text>
-              <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" />
+              <Image
+                source={WORDMARK}
+                style={styles.wordmark}
+                resizeMode="contain"
+                accessibilityLabel="KusinApp"
+              />
             </View>
           )}
         </Animated.View>
 
         <View style={styles.imageArea}>
-          <WarmGlow size={width * 0.88} />
-          <Animated.View style={{ transform: [{ translateY: floatY }] }}>
-            <Animated.Image
-              source={item.image}
-              resizeMode="contain"
-              style={[
-                styles.image,
-                {
-                  width: width * 0.68,
-                  height: width * 0.68,
-                  opacity: fade,
-                  transform: [
-                    { translateX: imgShift },
-                    { scale: imgScale },
-                  ],
-                },
-              ]}
-            />
-          </Animated.View>
+          <WarmGlow size={width * 0.84} />
+          <Animated.Image
+            source={item.image}
+            resizeMode="contain"
+            style={[
+              styles.image,
+              {
+                width: width * 0.66,
+                height: width * 0.66,
+                opacity: fade,
+                transform: reducedMotion ? [] : [{ scale: imgScale }],
+              },
+            ]}
+          />
         </View>
 
-        <Animated.Text style={[styles.caption, { opacity: fade }]}>
-          {item.caption}
-        </Animated.Text>
+        <Animated.Text style={[styles.caption, { opacity: fade }]}>{item.caption}</Animated.Text>
       </View>
     );
   };
 
   const heroTranslateY = heroEnter.interpolate({
     inputRange: [0, 1],
-    outputRange: [18, 0],
+    outputRange: [14, 0],
   });
   const bottomTranslateY = bottomEnter.interpolate({
     inputRange: [0, 1],
-    outputRange: [24, 0],
+    outputRange: [18, 0],
   });
 
   return (
@@ -189,7 +160,7 @@ export default function WelcomeScreen({ onLogin, onSignup }) {
         style={{
           flex: 1,
           opacity: heroEnter,
-          transform: [{ translateY: heroTranslateY }],
+          transform: reducedMotion ? [] : [{ translateY: heroTranslateY }],
         }}
       >
         <Animated.FlatList
@@ -220,45 +191,70 @@ export default function WelcomeScreen({ onLogin, onSignup }) {
       <Animated.View
         style={{
           opacity: bottomEnter,
-          transform: [{ translateY: bottomTranslateY }],
+          transform: reducedMotion ? [] : [{ translateY: bottomTranslateY }],
         }}
       >
-        <View style={styles.dots}>
-          {SLIDES.map((_, i) => {
-            const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
-            const w = scrollX.interpolate({
-              inputRange,
-              outputRange: [7, 28, 7],
-              extrapolate: "clamp",
-            });
-            const bg = scrollX.interpolate({
-              inputRange,
-              outputRange: [colors.lavenderStrong, colors.ink, colors.lavenderStrong],
-              extrapolate: "clamp",
-            });
-            return (
-              <ScalePress key={i} onPress={() => jumpToSlide(i)} hitSlop={8}>
-                <Animated.View style={[styles.dot, { width: w, backgroundColor: bg }]} />
-              </ScalePress>
-            );
-          })}
+        <View style={styles.controlsRow}>
+          <View style={styles.dots}>
+            {SLIDES.map((s, i) => {
+              const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
+              const w = scrollX.interpolate({
+                inputRange,
+                outputRange: [8, 28, 8],
+                extrapolate: "clamp",
+              });
+              const bg = scrollX.interpolate({
+                inputRange,
+                outputRange: [colors.borderStrong, colors.ink, colors.borderStrong],
+                extrapolate: "clamp",
+              });
+              return (
+                <ScalePress
+                  key={s.key}
+                  onPress={() => jumpToSlide(i)}
+                  accessibilityRole="tab"
+                  accessibilityLabel={`Slide ${i + 1} of ${SLIDES.length}`}
+                  accessibilityState={{ selected: index === i }}
+                  hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+                >
+                  <Animated.View style={[styles.dot, { width: w, backgroundColor: bg }]} />
+                </ScalePress>
+              );
+            })}
+          </View>
+
+          {!reducedMotion && (
+            <TouchableOpacity
+              onPress={() => setPaused((p) => !p)}
+              accessibilityRole="button"
+              accessibilityLabel={paused ? "Resume slideshow" : "Pause slideshow"}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={styles.pauseBtn}
+            >
+              <Icon name={paused ? "play" : "pause"} size={13} color={colors.inkMuted} />
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={styles.actions}>
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={onLogin}
+            accessibilityRole="button"
+            accessibilityLabel="Log in to KusinApp"
             style={[styles.btn, styles.loginBtn]}
           >
-            <Text style={styles.loginText}>Login</Text>
+            <Text style={styles.loginText}>Log In</Text>
           </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={onSignup}
+            accessibilityRole="button"
+            accessibilityLabel="Create a KusinApp account"
             style={[styles.btn, styles.signupBtn]}
           >
-            <Text style={styles.signupText}>Sign up</Text>
-            <Icon name="arrow-right" size={18} color={colors.ink} style={{ marginLeft: 8 }} />
+            <Text style={styles.signupText}>Sign Up</Text>
+            <Icon name="arrow-right" size={18} color={colors.primaryInk} style={{ marginLeft: 8 }} />
           </TouchableOpacity>
         </View>
         <Text style={styles.footer}>Cook with joy • Less prep, zero stress</Text>
@@ -268,11 +264,11 @@ export default function WelcomeScreen({ onLogin, onSignup }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
+  container: { flex: 1, backgroundColor: colors.canvas, paddingTop: SAFE_TOP_PAD },
   slide: {
     flex: 1,
     alignItems: "center",
-    paddingTop: 42,
+    paddingTop: 28,
     paddingHorizontal: 26,
   },
   titleWrap: { minHeight: 84, justifyContent: "center", alignItems: "center" },
@@ -300,18 +296,34 @@ const styles = StyleSheet.create({
   caption: {
     fontSize: 15,
     lineHeight: 23,
-    color: "#57534E",
+    color: colors.inkMuted,
     textAlign: "center",
     marginBottom: 18,
     paddingHorizontal: 8,
+  },
+  controlsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 24,
+    gap: 10,
   },
   dots: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 26,
   },
   dot: { height: 7, borderRadius: 4, marginHorizontal: 4 },
+  pauseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   actions: {
     flexDirection: "row",
     paddingHorizontal: 24,
@@ -322,21 +334,26 @@ const styles = StyleSheet.create({
   },
   btn: {
     flex: 1,
-    height: 52,
-    borderRadius: 26,
+    minHeight: 52,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
+    paddingVertical: 13,
   },
-  loginBtn: { backgroundColor: colors.lavender },
+  loginBtn: {
+    backgroundColor: colors.surface,
+    borderWidth: 1.2,
+    borderColor: colors.borderStrong,
+  },
   signupBtn: { backgroundColor: colors.primary, ...shadow.button },
   loginText: { fontSize: 16, fontWeight: "700", color: colors.ink },
-  signupText: { fontSize: 16, fontWeight: "700", color: colors.ink },
+  signupText: { fontSize: 16, fontWeight: "700", color: colors.primaryInk },
   footer: {
     textAlign: "center",
-    color: colors.inkSubtle,
-    fontSize: 12,
+    color: colors.inkMuted,
+    fontSize: 12.5,
     marginTop: 14,
-    marginBottom: 10,
+    marginBottom: 12,
   },
 });

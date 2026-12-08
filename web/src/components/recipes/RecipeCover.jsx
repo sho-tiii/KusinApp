@@ -1,12 +1,13 @@
 import { useState } from "react";
 
 const METHOD_PALETTES = {
-  "Sabaw / Soup": "from-amber-700 via-orange-600 to-amber-500",
-  "Gisa / Sauté": "from-emerald-700 via-teal-600 to-amber-600",
-  "Stew / Braise": "from-amber-900 via-orange-800 to-amber-600",
-  "Inihaw / Grilled": "from-stone-800 via-amber-800 to-orange-600",
-  "Steam / Boiled": "from-teal-800 via-emerald-700 to-amber-500",
-  "Prito / Pan-Fry": "from-orange-700 via-amber-600 to-yellow-500",
+  "Sabaw / Soup": "from-amber-800 via-orange-700 to-amber-600",
+  "Gisa / Sauté": "from-emerald-800 via-teal-700 to-amber-700",
+  "Stew / Braise": "from-amber-900 via-orange-800 to-amber-700",
+  "Inihaw / Grilled": "from-stone-800 via-amber-800 to-orange-700",
+  "Steam / Boiled": "from-teal-800 via-emerald-700 to-amber-600",
+  "Prito / Pan-Fry": "from-orange-800 via-amber-700 to-yellow-600",
+  "Kinilaw / Fresh": "from-teal-800 via-cyan-700 to-amber-600",
 };
 
 /**
@@ -22,10 +23,11 @@ export default function RecipeCover(props) {
 function RecipeCoverInner({
   recipe,
   className = "h-44",
-  roundedClass = "rounded-2xl",
+  roundedClass = "rounded-xl",
   showBadges = false,
   scrim = "subtle",
   imgClassName = "",
+  priority = false,
   children,
 }) {
   const primarySrc = recipe?.imageUrl || "";
@@ -45,7 +47,7 @@ function RecipeCoverInner({
   };
 
   const gradient =
-    METHOD_PALETTES[recipe?.cookingMethod] || "from-amber-800 via-orange-700 to-amber-500";
+    METHOD_PALETTES[recipe?.cookingMethod] || "from-amber-800 via-orange-700 to-amber-600";
 
   return (
     <div
@@ -55,11 +57,13 @@ function RecipeCoverInner({
         <img
           src={activeSrc}
           alt={recipe?.title || "Filipino recipe"}
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          decoding="async"
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
           onError={handleImageError}
-          className={`w-full h-full object-cover transition-all duration-500 ${
+          className={`w-full h-full object-cover transition-[opacity,transform] duration-300 ease-out ${
             loaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.02]"
           } ${imgClassName}`}
         />
@@ -85,7 +89,7 @@ function RecipeCoverInner({
               <path d="M9 21h6" />
             </svg>
           </div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-amber-100">
+          <span className="text-xs font-semibold text-amber-100">
             {recipe?.region?.split(" / ")[0] || "Filipino Kitchen"}
           </span>
         </div>
@@ -95,16 +99,16 @@ function RecipeCoverInner({
         <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10 pointer-events-none" />
       )}
       {scrim === "strong" && (
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0F1115]/92 via-[#0F1115]/40 to-black/25 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#1C1917]/90 via-[#1C1917]/40 to-black/20 pointer-events-none" />
       )}
       {scrim === "mood" && (
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#1C1917]/85 via-[#1C1917]/25 to-transparent pointer-events-none" />
       )}
 
       {showBadges && (
         <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 pointer-events-none">
           {recipe?.region && (
-            <span className="px-2.5 py-0.5 rounded-full bg-white/95 text-[10.5px] font-semibold text-[#1F2937] shadow-sm">
+            <span className="px-2.5 py-0.5 rounded-full bg-white/95 text-[11px] font-semibold text-[#1C1917] shadow-sm">
               {recipe.region.split(" / ")[0]} Heritage
             </span>
           )}

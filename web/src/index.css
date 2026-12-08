@@ -5,146 +5,205 @@
 @layer base {
   :root {
     color-scheme: light;
-    font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+    /* Semantic Warm Filipino Kitchen Palette (WCAG AA/AAA verified) */
+    --surface-canvas: #faf7f2;
+    --surface-card: #ffffff;
+    --surface-tint: #fdf8ee;
+    --surface-pill: #f5efe3;
+    --border-subtle: #eae4d8;
+    --border-strong: #d6cec0;
+
+    --text-primary: #1c1917;
+    --text-secondary: #57534e;
+    --text-muted: #57534e;
+
+    --accent-amber: #f59e0b;
+    --accent-amber-hover: #d97706;
+    --accent-amber-ink: #1c1917; /* 9.6:1 AAA on #F59E0B */
+    --accent-text: #b45309; /* 4.9:1 AA on #FFFFFF */
+    --accent-chili: #dc2626;
+    --accent-green: #15803d;
+
+    /* Purposeful motion curves (/animate) */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+    font-family: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 15px;
     line-height: 1.5;
-    color: #344054;
-    background-color: #f7f4ee;
+    color: var(--text-primary);
+    background-color: var(--surface-canvas);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply m-0 p-0 min-h-screen bg-cream text-slate-700 overflow-x-hidden font-sans;
+    @apply m-0 p-0 min-h-screen overflow-x-hidden font-sans;
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    caret-color: var(--accent-text);
   }
 
   #root {
     @apply min-h-screen flex flex-col;
   }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: "Bricolage Grotesque", "DM Sans", system-ui, sans-serif;
+  }
+
+  ::selection {
+    background-color: #fde68a;
+    color: #1c1917;
+  }
+
+  :focus-visible {
+    outline: 2px solid #b45309;
+    outline-offset: 2px;
+  }
 }
 
 @layer utilities {
   .bg-kusinapp-ambient {
-    background-color: #f7f4ee;
+    background-color: var(--surface-canvas);
     background-image:
-      radial-gradient(ellipse 60% 40% at 5% 0%, rgba(245, 158, 11, 0.12) 0%, transparent 60%),
-      radial-gradient(ellipse 50% 40% at 95% 100%, rgba(217, 45, 32, 0.08) 0%, transparent 60%);
+      radial-gradient(ellipse 58% 38% at 6% 0%, rgba(245, 158, 11, 0.1) 0%, transparent 60%),
+      radial-gradient(ellipse 46% 36% at 94% 100%, rgba(220, 38, 38, 0.06) 0%, transparent 60%);
   }
 
   .bg-admin-showcase {
     background:
-      radial-gradient(ellipse 70% 50% at 15% 25%, rgba(245, 158, 11, 0.16) 0%, transparent 60%),
-      radial-gradient(ellipse 60% 40% at 85% 85%, rgba(217, 45, 32, 0.08) 0%, transparent 60%),
-      #faf7f0;
+      radial-gradient(ellipse 68% 48% at 15% 22%, rgba(245, 158, 11, 0.14) 0%, transparent 60%),
+      radial-gradient(ellipse 56% 38% at 85% 85%, rgba(220, 38, 38, 0.07) 0%, transparent 60%),
+      var(--surface-canvas);
+  }
+
+  .btn-amber {
+    background-color: var(--accent-amber);
+    color: var(--accent-amber-ink);
+    transition: background-color 150ms var(--ease-out), transform 140ms var(--ease-out), box-shadow 150ms var(--ease-out);
+  }
+
+  .btn-amber:hover:not(:disabled) {
+    background-color: var(--accent-amber-hover);
+  }
+
+  .btn-amber:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .press-scale {
+    transition: transform 140ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out);
+  }
+
+  .press-scale:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-@keyframes kusinappEmblemPop {
-  0% {
+/* Purposeful UI transitions (/animate: transform & opacity only, never scale(0)) */
+@keyframes modalSurfaceIn {
+  from {
     opacity: 0;
-    transform: translateY(28px) scale(0.48) rotate(-6deg);
+    transform: scale(0.96) translateY(6px);
   }
-  65% {
+  to {
     opacity: 1;
-    transform: translateY(-4px) scale(1.04) rotate(1.5deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1) rotate(0deg);
+    transform: scale(1) translateY(0);
   }
 }
 
-@keyframes kusinappWordmarkUp {
-  0% {
+@keyframes toastSlideIn {
+  from {
     opacity: 0;
-    transform: translateY(20px) scale(0.86);
+    transform: translate(-50%, 10px) scale(0.97);
   }
-  100% {
+  to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate(-50%, 0) scale(1);
   }
 }
 
-@keyframes kusinappLineExpand {
+@keyframes heartPop {
   0% {
-    opacity: 0;
-    transform: scaleX(0.05);
+    transform: scale(0.92);
+  }
+  55% {
+    transform: scale(1.16);
   }
   100% {
-    opacity: 1;
-    transform: scaleX(1);
+    transform: scale(1);
   }
 }
 
-@keyframes kusinappTaglineIn {
-  0% {
+@keyframes panelFadeIn {
+  from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(4px);
   }
-  100% {
+  to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
-@keyframes kusinappFloat {
-  0%, 100% {
-    transform: translateY(-5px);
-  }
-  50% {
-    transform: translateY(5px);
-  }
+.motion-modal {
+  animation: modalSurfaceIn 200ms var(--ease-out) both;
 }
 
-@keyframes kusinappSteam {
-  0% {
-    opacity: 0;
-    transform: translateY(6px) scale(0.65);
-  }
-  40% {
-    opacity: 0.65;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-24px) scale(1.25);
-  }
+.motion-toast {
+  animation: toastSlideIn 220ms var(--ease-out) both;
 }
 
-@keyframes kusinappCardEnter {
-  0% {
-    opacity: 0;
-    transform: translateY(18px) scale(0.985);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+.motion-heart-pop {
+  animation: heartPop 220ms var(--ease-out) both;
+}
+
+.motion-panel {
+  animation: panelFadeIn 180ms var(--ease-out) both;
+}
+
+/* Hover lift gated strictly to fine pointer devices (/animate) */
+.hover-card {
+  transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px -8px rgba(28, 25, 23, 0.1), 0 4px 10px -4px rgba(28, 25, 23, 0.05);
   }
 }
 
-.animate-kusinapp-emblem {
-  animation: kusinappEmblemPop 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
+/* Honor reduced motion across all transitions and animations */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 
-.animate-kusinapp-wordmark {
-  opacity: 0;
-  animation: kusinappWordmarkUp 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards;
-}
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 
-.animate-kusinapp-line {
-  opacity: 0;
-  animation: kusinappLineExpand 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.56s forwards;
+  .hover-card:hover,
+  .btn-amber:active,
+  .press-scale:active {
+    transform: none !important;
+  }
 }
-
-.animate-kusinapp-tagline {
-  opacity: 0;
-  animation: kusinappTaglineIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.62s forwards;
-}
-
-.animate-kusinapp-float {
-  animation: kusinappFloat 3.6s ease-in-out infinite;
-}
-
-.animate-kusinapp-card {
-  animation: kusinappCardEnter 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-

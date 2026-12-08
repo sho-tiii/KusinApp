@@ -406,7 +406,7 @@ export async function deleteRecipe(recipe, adminContext) {
 }
 
 /**
- * US-16: One-click idempotent seed of 16 curated Filipino starter recipes into Firebase RTDB.
+ * US-16: One-click idempotent seed of 18 curated Filipino starter recipes into Firebase RTDB.
  */
 export async function seedStarterRecipes(adminContext) {
   const snapshot = await get(ref(db, "recipes"));
@@ -440,7 +440,7 @@ export async function seedStarterRecipes(adminContext) {
     });
   }
 
-  return seededCount;
+  return { seeded: seededCount > 0, count: seededCount };
 }
 
 /**
